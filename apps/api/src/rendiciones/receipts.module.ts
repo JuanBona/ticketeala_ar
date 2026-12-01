@@ -4,6 +4,7 @@ import { AdministrationModule } from '../administracion/administration.module.js
 import { PoliciesModule } from '../politicas/policies.module.js';
 import { TravelRequestsModule } from '../solicitudes/travel-requests.module.js';
 import { ExpenseReportsModule } from './expense-reports.module.js';
+import { ExpenseStatusService } from './expense-status.service.js';
 import { ReceiptImageStore } from './receipt-image-store.js';
 import { ReceiptUploadService } from './receipt-upload.service.js';
 import { VerifyQueue } from './verify-queue.js';
@@ -24,6 +25,7 @@ import { ReceiptsController } from './receipts.controller.js';
   controllers: [ReceiptsController],
   providers: [
     ReceiptUploadService,
+    ExpenseStatusService,
     ReceiptImageStore,
     VerifyRequestBuilder,
     VerifyQueue,

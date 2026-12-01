@@ -1,7 +1,12 @@
 // Expenses (gasto): UC-02 creates one per uploaded photo, pending verification (D25).
-import { Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Expense, Prisma } from '../generated/prisma/client.js';
 import {
+  ExpenseVerificationStatus,
   VerificationDecision,
   type ExpenseCategory,
 } from '../generated/prisma/enums.js';
@@ -25,6 +30,25 @@ export interface NewPendingExpense {
   /** UC-02 step 2: only present if the employee allowed it (Ley 25.326). */
   capture?: { latitude: number; longitude: number; capturedAt?: Date };
 }
+
+/** What the employee sees of an expense: its trip owner, and the verification with each signal's code. */
+const OWNED_EXPENSE_INCLUDE = {
+  expenseReport: {
+    select: {
+      travelRequestId: true,
+      travelRequest: { select: { employeeNumber: true } },
+    },
+  },
+  verification: {
+    include: {
+      signals: { include: { parameter: { select: { code: true } } } },
+    },
+  },
+} satisfies Prisma.ExpenseInclude;
+
+export type OwnedExpense = Prisma.ExpenseGetPayload<{
+  include: typeof OWNED_EXPENSE_INCLUDE;
+}>;
 
 /** S08 looks back this many months for similar images of the same employee. */
 const HASH_LOOKBACK_MONTHS = 12;
@@ -63,6 +87,38 @@ export class ExpenseService {
     await this.prisma.expense.update({
       where: { id: expenseId },
       data: { verificationJobId: jobId },
+    });
+  }
+
+  /** UC-02: an expense is only shown or changed by the employee whose trip it belongs to. */
+  async findOwned(
+    employeeNumber: number,
+    expenseId: number,
+  ): Promise<OwnedExpense> {
+    const expense = await this.prisma.expense.findUnique({
+      where: { id: expenseId },
+      include: OWNED_EXPENSE_INCLUDE,
+    });
+    if (!expense) {
+      throw new NotFoundException(`Gasto ${expenseId} inexistente`);
+    }
+    // The owner is checked against the token, never against a number sent by the client.
+    if (expense.expenseReport.travelRequest.employeeNumber !== employeeNumber) {
+      throw new ForbiddenException(
+        `El gasto ${expenseId} no es del empleado ${employeeNumber}`,
+      );
+    }
+    return expense;
+  }
+
+  /** UC-02 4a: the new photo replaces the rejected one and the expense waits for the engine again. */
+  restartWithImage(expenseId: number, imageKey: string): Promise<Expense> {
+    return this.prisma.expense.update({
+      where: { id: expenseId },
+      data: {
+        receiptUrl: imageKey,
+        verificationStatus: ExpenseVerificationStatus.PENDING,
+      },
     });
   }
 
