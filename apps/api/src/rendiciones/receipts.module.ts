@@ -1,4 +1,4 @@
-// Receipt upload (UC-02 steps 1 to 4): the endpoint, the image storage and the glue between requests and expenses.
+// Receipt upload and verification (UC-02): the endpoint, the image storage, the job queue and the engine results.
 import { Module } from '@nestjs/common';
 import { AdministrationModule } from '../administracion/administration.module.js';
 import { PoliciesModule } from '../politicas/policies.module.js';
@@ -8,6 +8,8 @@ import { ReceiptImageStore } from './receipt-image-store.js';
 import { ReceiptUploadService } from './receipt-upload.service.js';
 import { VerifyQueue } from './verify-queue.js';
 import { VerifyRequestBuilder } from './verify-request-builder.js';
+import { VerifyResultConsumer } from './verify-result-consumer.js';
+import { VerifyResultService } from './verify-result.service.js';
 import { ReceiptsController } from './receipts.controller.js';
 
 // Separate from ExpenseReportsModule because TravelRequestsModule already imports that one:
@@ -25,6 +27,8 @@ import { ReceiptsController } from './receipts.controller.js';
     ReceiptImageStore,
     VerifyRequestBuilder,
     VerifyQueue,
+    VerifyResultService,
+    VerifyResultConsumer,
   ],
 })
 export class ReceiptsModule {}

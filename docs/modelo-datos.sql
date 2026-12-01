@@ -213,6 +213,7 @@ CREATE TABLE gasto (
   dhash                char(16),                                -- D06 (S08, 64 bits en hex)
   estado_verificacion  estado_verificacion_gasto NOT NULL DEFAULT 'pendiente', -- D25
   intentos_imagen      smallint NOT NULL DEFAULT 0,             -- D25 (N de D21)
+  job_verificacion     uuid,                                    -- D23: trabajo cuyo resultado se espera; otro job_id se descarta
   activo               boolean NOT NULL DEFAULT true            -- baja lógica (RN28); false en duplicado_rechazado (D25)
 );
 -- S07: misma clave fiscal no rendida dos veces
