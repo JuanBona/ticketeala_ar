@@ -68,6 +68,8 @@ export class ReceiptUploadService {
       employeeNumber,
       travelRequestId: request.travelRequestId,
     });
+    // The job id is saved before publishing, so the result can never arrive before the API knows it.
+    await this.expenses.recordVerificationJob(expense.id, verifyRequest.job_id);
     await this.publishOrFail(verifyRequest);
     return {
       expenseId: expense.id,

@@ -22,4 +22,16 @@ export class EngineParametersService {
     }
     return version;
   }
+
+  /**
+   * D23: each verification stores the version it used, so its signal rows are looked up in that
+   * version, not in the one in force. Returns signal code (S01..S12) -> parametro_senal id.
+   */
+  async findSignalIds(versionNumber: number): Promise<Map<string, number>> {
+    const signals = await this.prisma.signalParameter.findMany({
+      where: { version: versionNumber },
+      select: { id: true, code: true },
+    });
+    return new Map(signals.map((signal) => [signal.code, signal.id]));
+  }
 }

@@ -396,6 +396,15 @@ describe('UC-02 receipt upload', () => {
       expect(job.parametros.version).toBe(1);
     });
 
+    it('D23: saves the job id on the expense, so only its result is accepted', async () => {
+      const response = await upload();
+
+      const expense = await client.expense.findUniqueOrThrow({
+        where: { id: response.body.expenseId },
+      });
+      expect(expense.verificationJobId).toBe(verifyQueue.published[0].job_id);
+    });
+
     it('points the job at the stored photo, never at the bytes', async () => {
       const response = await upload();
 

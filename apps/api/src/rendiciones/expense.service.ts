@@ -58,6 +58,14 @@ export class ExpenseService {
     });
   }
 
+  /** D23: remembers which job's result the expense waits for; results of other jobs are stale. */
+  async recordVerificationJob(expenseId: number, jobId: string): Promise<void> {
+    await this.prisma.expense.update({
+      where: { id: expenseId },
+      data: { verificationJobId: jobId },
+    });
+  }
+
   /** S08: active expenses of the employee in the last 12 months that already have an image hash. */
   findPreviousHashes(
     employeeNumber: number,
