@@ -745,6 +745,35 @@ paths:
         - ExpenseReports
       x-roles:
         - contaduria
+  /dashboards/main:
+    get:
+      operationId: DashboardsController_findMain
+      parameters:
+        - name: expenseType
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - alojamiento
+              - transporte
+              - comida
+              - otros
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MainDashboard'
+        '403':
+          description: No es jefe de área, o pidió un área que no está a su cargo (RN23).
+      tags:
+        - Dashboards
+      x-roles:
+        - gerencia
+        - contaduria
+        - aprobador
 info:
   title: AMR Viajes API
   description: 'Contrato API ↔ web y móvil. Generado desde el código: no editar a mano.'
@@ -1826,5 +1855,17 @@ components:
     ObserveReportRequest:
       type: object
       properties: {}
+    MainDashboard:
+      type: object
+      properties:
+        spendVariationPercent:
+          type: number
+          nullable: true
+        averageReportDays:
+          type: number
+          nullable: true
+      required:
+        - spendVariationPercent
+        - averageReportDays
 security:
   - bearer: []
