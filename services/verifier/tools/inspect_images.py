@@ -19,13 +19,13 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from repository_guard import require_outside_repository
 
 from verifier.image.base import Image, Polygon
 from verifier.image.paper import PaperRegion, choose_paper, find_paper_candidates
 from verifier.image.preprocess import StraightenedReceipt, enhance_contrast, straighten_receipt
 from verifier.image.quality import measure_quality
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 QUALITY_FILE_NAME = "calidad.csv"
 QUALITY_COLUMNS = ("archivo", "nitidez", "iluminacion", "papel", "enderezado", "motivo")
@@ -53,7 +53,7 @@ class PhotoInspection:
 
 def main() -> None:
     arguments = _parse_arguments()
-    _require_outside_repository(arguments.output)
+    require_outside_repository(arguments.output)
     arguments.output.mkdir(parents=True, exist_ok=True)
     inspections = [inspect_photo(photo, arguments.output) for photo in _photos(arguments.photos)]
     _write_quality_table(inspections, arguments.output / QUALITY_FILE_NAME)
@@ -86,16 +86,6 @@ def _parse_arguments() -> argparse.Namespace:
     parser.add_argument("photos", type=Path, help="carpeta con las fotos (.jpg, .jpeg, .png)")
     parser.add_argument("output", type=Path, help="carpeta de salida, fuera del repositorio")
     return parser.parse_args()
-
-
-def _require_outside_repository(output: Path) -> None:
-    """Las fotos reales tienen datos de terceros: no pueden quedar adentro del repositorio."""
-    resolved = output.resolve()
-    if resolved.is_relative_to(REPOSITORY_ROOT):
-        raise SystemExit(
-            f"La carpeta de salida {resolved} está dentro del repositorio ({REPOSITORY_ROOT}). "
-            "Elegí una carpeta fuera del repositorio para no subir fotos reales."
-        )
 
 
 def _photos(folder: Path) -> list[Path]:

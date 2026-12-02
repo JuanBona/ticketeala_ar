@@ -18,7 +18,7 @@ from redis.exceptions import ResponseError
 
 from verifier.contract import RESULT_ADAPTER, ExpenseId, Request, Result, StorageImage
 from verifier.ocr.base import OcrProvider
-from verifier.ocr.fake import FakeOcr
+from verifier.ocr.selection import create_ocr_provider
 from verifier.parameters import InvalidParametersError, check_rn22
 from verifier.pipeline import verify
 from verifier.settings import (
@@ -236,7 +236,7 @@ def main() -> None:
     queue_settings = load_queue_settings(os.environ)
     storage_settings = load_storage_settings(os.environ)
     store = ImageStore(create_s3_client(storage_settings), storage_settings.bucket)
-    ocr = FakeOcr(load_ocr_settings(os.environ).fake_recording)
+    ocr = create_ocr_provider(load_ocr_settings(os.environ))
     redis_client = create_redis_client(queue_settings)
     worker = StreamWorker(redis_client, queue_settings, build_processor(store, ocr))
     worker.ensure_group()

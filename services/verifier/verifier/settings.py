@@ -1,6 +1,8 @@
-"""Configuración del motor desde variables de entorno: cola de Redis, S3 y OCR falso (D17, D23).
+"""Configuración del motor desde variables de entorno: cola de Redis, S3 y OCR (D17, D23, D47).
 
 No hay valores por defecto en el código: los locales están en services/verifier/.env.example.
+La única excepción es OCR_PROVIDER, que sin valor elige el OCR falso: es la opción segura, porque
+no manda fotos a Google ni tiene costo.
 """
 
 from collections.abc import Mapping
@@ -43,11 +45,27 @@ class StorageSettings:
     read_timeout_seconds: float
 
 
-@dataclass(frozen=True)
-class OcrSettings:
-    """Grabación que devuelve el OCR falso hasta que llegue el adaptador real (paso 6)."""
+FAKE_OCR_PROVIDER = "fake"
+VISION_OCR_PROVIDER = "vision"
+# La librería de Google lee la clave desde esta ruta; el motor solo mira que no esté vacía.
+CREDENTIALS_VARIABLE = "GOOGLE_APPLICATION_CREDENTIALS"
 
-    fake_recording: Path
+
+@dataclass(frozen=True)
+class FakeOcrSettings:
+    """OCR falso: la grabación que devuelve para cualquier imagen (D28)."""
+
+    recording: Path
+
+
+@dataclass(frozen=True)
+class VisionOcrSettings:
+    """Google Vision (D47): tiempo máximo de cada llamada, en segundos."""
+
+    timeout_seconds: float
+
+
+OcrSettings = FakeOcrSettings | VisionOcrSettings
 
 
 def load_queue_settings(environ: Environment) -> QueueSettings:
@@ -80,8 +98,16 @@ def load_storage_settings(environ: Environment) -> StorageSettings:
 
 
 def load_ocr_settings(environ: Environment) -> OcrSettings:
-    """Lee la ruta de la grabación del OCR falso."""
-    return OcrSettings(fake_recording=Path(_text(environ, "OCR_FAKE_RECORDING")))
+    """OCR_PROVIDER elige el OCR: fake (o sin valor) o vision (D47)."""
+    provider = environ.get("OCR_PROVIDER") or FAKE_OCR_PROVIDER
+    if provider == FAKE_OCR_PROVIDER:
+        return FakeOcrSettings(recording=Path(_text(environ, "OCR_FAKE_RECORDING")))
+    if provider == VISION_OCR_PROVIDER:
+        _text(environ, CREDENTIALS_VARIABLE)
+        return VisionOcrSettings(timeout_seconds=_decimal(environ, "OCR_VISION_TIMEOUT_SECONDS"))
+    raise SettingsError(
+        f"OCR_PROVIDER tiene que ser {FAKE_OCR_PROVIDER!r} o {VISION_OCR_PROVIDER!r}: {provider!r}"
+    )
 
 
 def _text(environ: Environment, name: str) -> str:

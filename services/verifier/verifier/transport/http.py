@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from verifier.contract import RESULT_ADAPTER, AttachedImage, Request, Result
 from verifier.ocr.base import OcrProvider, OcrUnavailableError
-from verifier.ocr.fake import FakeOcr
+from verifier.ocr.selection import create_ocr_provider
 from verifier.parameters import InvalidParametersError
 from verifier.pipeline import ImageDecodeError, verify
 from verifier.settings import load_ocr_settings
@@ -23,8 +23,8 @@ app = FastAPI(title="Verificador de comprobantes de AMR Viajes")
 
 @lru_cache(maxsize=1)
 def get_ocr_provider() -> OcrProvider:
-    """Paso 5: el OCR falso con la grabación de OCR_FAKE_RECORDING; Google Vision llega en el 6."""
-    return FakeOcr(load_ocr_settings(os.environ).fake_recording)
+    """El OCR que elige OCR_PROVIDER: el falso (por defecto) o Google Vision (D47)."""
+    return create_ocr_provider(load_ocr_settings(os.environ))
 
 
 @app.get("/health")

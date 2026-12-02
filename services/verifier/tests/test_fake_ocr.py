@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from ocr_doubles import SYNTHETIC_RECORDING
+from ocr_doubles import RECORDINGS_DIRECTORY, SYNTHETIC_RECORDING
 
 from verifier.ocr.fake import FakeOcr, InvalidRecordingError
 
@@ -34,6 +34,24 @@ def test_fake_ocr_returns_the_recorded_raw_response() -> None:
     reading = ocr.read(ANY_IMAGE)
 
     assert "COMERCIO SINTETICO SRL" in reading.raw_response["fullTextAnnotation"]["text"]
+
+
+def test_fake_ocr_returns_the_text_read_from_its_recorded_response() -> None:
+    ocr = FakeOcr(SYNTHETIC_RECORDING)
+
+    reading = ocr.read(ANY_IMAGE)
+
+    assert reading.text.full_text.startswith("COMERCIO SINTETICO SRL\nFACTURA A")
+
+
+def test_fake_ocr_replays_a_real_vision_recording_with_its_expected_fields() -> None:
+    # Factura sintética del dataset mauroibz/facturas-argentinas de Hugging Face.
+    ocr = FakeOcr(RECORDINGS_DIRECTORY / "factura-c-05903-00000062-sintetica.json")
+
+    reading = ocr.read(ANY_IMAGE)
+
+    assert reading.read_fields.cae.value == "35096104362262"
+    assert len(reading.text.words) > 0
 
 
 def test_recording_without_fields_is_rejected_with_its_path(tmp_path: Path) -> None:

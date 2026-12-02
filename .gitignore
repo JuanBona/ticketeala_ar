@@ -12,3 +12,18 @@ data/eval/images/*
 CLAUDE.local.md
 .env.*
 !.env.example
+
+# Claves de cuentas de servicio (Google Vision, D47): van fuera del repo, en
+# GOOGLE_APPLICATION_CREDENTIALS. Estas reglas son una red por si alguien copia una adentro por
+# error; solo miran el nombre, así que una clave renombrada a otro nombre no se ataja.
+.secrets/
+secrets/
+*service-account*.json
+*service_account*.json
+*serviceaccount*.json
+*credentials*.json
+ticketeala-*.json
+*.p12
+*.pem
+# Nombre que pone Google al descargar una clave: <proyecto>-<12 dígitos hexadecimales>.json
+*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].json
