@@ -1,4 +1,4 @@
-// Receipt upload and verification (UC-02) and Contaduría's alert tray (UC-05).
+// Receipt upload and verification (UC-02), Contaduría's alert tray (UC-05) and the expense report (UC-04).
 import { Module } from '@nestjs/common';
 import { AdministrationModule } from '../administracion/administration.module.js';
 import { AlertDetailService } from './alert-detail.service.js';
@@ -16,6 +16,8 @@ import { VerifyResultConsumer } from './verify-result-consumer.js';
 import { VerifyResultService } from './verify-result.service.js';
 import { ReceiptAlertsController } from './receipt-alerts.controller.js';
 import { ReceiptsController } from './receipts.controller.js';
+import { ExpenseReportsController } from './expense-reports.controller.js';
+import { ExpenseReportSummaryService } from './expense-report-summary.service.js';
 
 // Separate from ExpenseReportsModule because TravelRequestsModule already imports that one:
 // importing it back would be a circle.
@@ -26,7 +28,11 @@ import { ReceiptsController } from './receipts.controller.js';
     AdministrationModule,
     PoliciesModule,
   ],
-  controllers: [ReceiptsController, ReceiptAlertsController],
+  controllers: [
+    ReceiptsController,
+    ReceiptAlertsController,
+    ExpenseReportsController,
+  ],
   providers: [
     ReceiptUploadService,
     ExpenseStatusService,
@@ -38,6 +44,7 @@ import { ReceiptsController } from './receipts.controller.js';
     AlertTrayService,
     AlertDetailService,
     AlertResolutionService,
+    ExpenseReportSummaryService,
   ],
 })
 export class ReceiptsModule {}

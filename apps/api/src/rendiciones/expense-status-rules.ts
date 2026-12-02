@@ -32,7 +32,7 @@ export const STATUS_NAME_BY_STATUS: Record<
   ERROR: 'error',
 };
 
-const DECISION_NAME_BY_DECISION: Record<
+export const DECISION_NAME_BY_DECISION: Record<
   VerificationDecision,
   (typeof DECISION_NAMES)[number]
 > = { ACCEPTED: 'aceptado', REVIEW: 'revision', ALERT: 'alerta' };
