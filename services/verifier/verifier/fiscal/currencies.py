@@ -14,6 +14,10 @@ Solo van los códigos cuya moneda tiene hoy un código ISO 4217 vigente y sin du
 - 023 (bolívar) y 028 (florín de las Antillas Holandesas): su código ISO cambió más de una vez y
   la tabla no dice cuál usa.
 Con un código fuera de la tabla, la moneda del comprobante es la declarada, como sin QR (D31).
+
+Algunos tickets reales traen en el QR el código ISO 4217 en vez del de ARCA ("ARS" en vez de
+"PES"), aunque la especificación pide el de ARCA. Se acepta tal cual si es la moneda ISO de algún
+código de la tabla; un código de tres letras desconocido sigue fuera.
 """
 
 from collections.abc import Mapping
@@ -64,6 +68,15 @@ ARCA_TO_ISO_CURRENCY: Mapping[str, str] = {
 }
 
 
-def iso_currency(arca_code: str) -> str | None:
-    """D31: el código ISO 4217 de una moneda de ARCA, o None si no está en la tabla."""
-    return ARCA_TO_ISO_CURRENCY.get(arca_code)
+ISO_CURRENCIES = frozenset(ARCA_TO_ISO_CURRENCY.values())
+
+
+def iso_currency(qr_code: str) -> str | None:
+    """D31: el código ISO 4217 de la moneda del QR, o None si no está en la tabla.
+
+    El QR puede traer el código de ARCA ("PES") o, en tickets que no cumplen la especificación,
+    el ISO directo ("ARS").
+    """
+    if qr_code in ISO_CURRENCIES:
+        return qr_code
+    return ARCA_TO_ISO_CURRENCY.get(qr_code)

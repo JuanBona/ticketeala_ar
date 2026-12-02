@@ -102,8 +102,9 @@ de captura si hay; dHash del empleado (12 meses) y claves fiscales de todos los 
 (D28); historial para S12; valores de los parámetros con su versión (D23).
 
 **Moneda del comprobante (D28, D31).** La del QR, convertida de código de ARCA (tabla "Monedas" de
-las Tablas del sistema de factura electrónica) a ISO 4217; sin QR, o con un código de una moneda
-que ya no existe, la declarada. Así el resultado siempre trae moneda y `GASTO.moneda` nunca queda sin valor.
+las Tablas del sistema de factura electrónica) a ISO 4217; si el QR ya trae el código ISO ("ARS"
+en vez de "PES", como algunos tickets reales), se acepta tal cual. Sin QR, o con un código de una
+moneda que ya no existe, la declarada. Así el resultado siempre trae moneda y `GASTO.moneda` nunca queda sin valor.
 
 **Salida** (`verify.results`): `job_id`, `gasto_id`, `estado` y resultado según el estado (D21):
 

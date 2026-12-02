@@ -35,6 +35,24 @@ def test_arca_pesos_become_ars() -> None:
     assert fiscal_qr.currency == "ARS"
 
 
+def test_iso_currency_code_in_the_qr_is_kept_as_is() -> None:
+    arca_json = synthetic_arca_json() | {"moneda": "ARS"}  # así lo trae un ticket real
+
+    fiscal_qr = read_fiscal_qr([qr_code(arca_qr_url(arca_json))])
+
+    assert fiscal_qr is not None
+    assert fiscal_qr.currency == "ARS"
+
+
+def test_unknown_three_letter_currency_code_has_no_iso_currency() -> None:
+    arca_json = synthetic_arca_json() | {"moneda": "XYZ"}
+
+    fiscal_qr = read_fiscal_qr([qr_code(arca_qr_url(arca_json))])
+
+    assert fiscal_qr is not None
+    assert fiscal_qr.currency is None
+
+
 def test_arca_currency_code_outside_the_table_has_no_iso_currency() -> None:
     arca_json = synthetic_arca_json() | {"moneda": "003"}  # francos franceses: ya no existen
 
