@@ -17,6 +17,7 @@ import { VerifyResultService } from './verify-result.service.js';
 import { ReceiptAlertsController } from './receipt-alerts.controller.js';
 import { ReceiptsController } from './receipts.controller.js';
 import { ExpenseReportsController } from './expense-reports.controller.js';
+import { ExpenseReportSubmissionService } from './expense-report-submission.service.js';
 import { ExpenseReportSummaryService } from './expense-report-summary.service.js';
 
 // Separate from ExpenseReportsModule because TravelRequestsModule already imports that one:
@@ -45,6 +46,7 @@ import { ExpenseReportSummaryService } from './expense-report-summary.service.js
     AlertDetailService,
     AlertResolutionService,
     ExpenseReportSummaryService,
+    ExpenseReportSubmissionService,
   ],
 })
 export class ReceiptsModule {}
