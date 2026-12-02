@@ -165,6 +165,24 @@ describe('UC-02 verification results', () => {
     expect(verification!.signals).toHaveLength(12);
   });
 
+  it('UC-05 precondition: an alerta is left pending for Contaduría', async () => {
+    await service.apply({
+      ...verifiedResult(),
+      puntaje: 30,
+      decision: 'alerta',
+    });
+
+    const { verification } = await findExpense();
+    expect(verification!.reviewStatus).toBe('PENDING');
+  });
+
+  it('an aceptado needs no review', async () => {
+    await service.apply(verifiedResult());
+
+    const { verification } = await findExpense();
+    expect(verification!.reviewStatus).toBe('NOT_REQUIRED');
+  });
+
   it('registers the supplier read on the receipt in the catalog', async () => {
     await service.apply(verifiedResult());
 
