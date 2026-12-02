@@ -419,3 +419,15 @@ describe('d33 hierarchy', () => {
     );
   });
 });
+
+describe('d45 report approval', () => {
+  it('rejects an approved report without its approver', async () => {
+    const travelRequestId = await createTravelRequest(client, base);
+
+    const anonymousApproval = client.expenseReport.create({
+      data: { travelRequestId, status: 'APPROVED' },
+    });
+
+    await expect(anonymousApproval).rejects.toThrow(/ck_rendicion_aprobacion/);
+  });
+});

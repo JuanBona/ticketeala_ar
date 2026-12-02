@@ -443,7 +443,12 @@ describe('UC-05 resolve an alert', () => {
     const expenseId = await createAlert();
     await client.expenseReport.update({
       where: { id: expenseReportId },
-      data: { status: 'APPROVED' },
+      // D45: an approved report always names its approver.
+      data: {
+        status: 'APPROVED',
+        approverEmployeeNumber: ACCOUNTANT_NUMBER,
+        approvedAt: new Date(),
+      },
     });
 
     const response = await post(

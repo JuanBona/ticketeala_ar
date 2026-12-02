@@ -188,7 +188,11 @@ CREATE TABLE rendicion (
   fecha_presentacion date,
   estado             estado_rendicion NOT NULL DEFAULT 'borrador',
   total              numeric(12,2) NOT NULL DEFAULT 0,  -- derivado, congelado al aprobar
-  observacion        varchar(500)
+  observacion        varchar(500),
+  legajo_aprobador   integer REFERENCES empleado(legajo),   -- D45
+  fecha_aprobacion   timestamptz,                            -- D45
+  CONSTRAINT ck_rendicion_aprobacion                         -- D45
+    CHECK (estado <> 'aprobada' OR (legajo_aprobador IS NOT NULL AND fecha_aprobacion IS NOT NULL))
 );
 
 CREATE TABLE gasto (
