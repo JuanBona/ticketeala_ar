@@ -14,7 +14,7 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
 | 4 (ajustes) | Hecho (PR #19) | `fix/verifier-contract-sharpness` | Contrato a la nitidez de Crete (D40): descripción y techo 100 de `nitidez`, ejemplos, comentario de `calidad_imagen` | — |
 | 5 | Hecho (PR #20) | `feat/verifier-transport` | Pipeline, `POST /verify`, worker de Redis Streams, almacenamiento S3 y OCR falso. Destraba la integración con la API | La parte de `POST /verify` del 8 |
 | 6 | En curso | `feat/verifier-ocr` | Adaptador de Google Vision, extracción de campos, QR fiscal (con la especificación de ARCA citada), S02 y S03 | 5 y 6 |
-| 6 (parte 1) | En curso | `feat/verifier-qr` | Lectura del QR fiscal de ARCA con OpenCV, moneda del QR (D31), regla de campos clave (D48) y D47 (Google Vision); `tools/read_qr.py` para probar con fotos | 6 |
+| 6 (parte 1) | En curso | `feat/verifier-qr` | Lectura del QR fiscal de ARCA con OpenCV (tercer intento con la foto ampliada 1,5 veces), moneda del QR (D31, también con el código ISO directo), regla de campos clave (D48) y D47 (Google Vision); `tools/read_qr.py` para probar con fotos | 6 |
 | 7 | Pendiente | `feat/verifier-duplicates-trip` | S07, S08 (el dHash ya se calcula, PR #28, D42), haversine, S09, S10, S11 y S12 | 7 (S12 no está en ningún prompt: viene del plan) |
 | 8 | Pendiente | `feat/verifier-eval` | `eval/run_eval.py` y las métricas de UC-09 | 9 |
 
@@ -62,6 +62,16 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
   falla. En el paso 5 no hay QR, así que un OCR caído siempre se reintenta y tras N entregas da
   `error`.
 - **Paso 6:** un tiempo máximo para la llamada al OCR real; si se pasa, `OcrUnavailableError`.
+- **Paso 6 (extracción), importes de los tickets reales:** traen importes como "93565.00",
+  "46,350.01" y "162,270.00" (punto decimal, con o sin coma de miles), que D38 hoy rechaza porque
+  toma el punto siempre como separador de miles y rechaza el formato de EE. UU. Aceptarlos requiere
+  una decisión nueva que modifique D38.
+- **Paso 6 (extracción), varios "Total" en un mismo ticket:** antes y después de descuentos, y en
+  dos monedas. Hay que definir cuál es el total del comprobante.
+- **Costo del tercer intento del QR (foto ampliada 1,5 veces):** en fotos de celular de 12 MP suma
+  unos 0,9 s (máximo 1,1 s) y lo paga toda foto sin QR de ARCA en las dos primeras imágenes; en
+  escaneos, unos 0,15 s. Queda así porque el worker es asincrónico: revisar con datos reales si
+  molesta.
 - ~~**Paso 6:** QR que no es de ARCA (las facturas sintéticas apuntan a surus.lat): ignorarlo para los
   campos.~~ Hecho en el paso 6, parte 1: se ignora. Falta decidir, al implementar S03, si da
   `no_aplica` o `advertencia`; hoy D30 solo permite `advertencia` en S06 y S10, así que elegir

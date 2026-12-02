@@ -23,6 +23,8 @@ SHADOW_FACTOR = 0.6  # sombra con sol: la parte en sombra queda en un 60 % del b
 BULGE_WIDTH = 40  # cuánto se abomba hacia afuera el lado curvado, en píxeles
 # OpenCV no decodifica el QR de ARCA (unos 69 módulos de lado) con 3 píxeles por módulo; con 4, sí.
 QR_MODULE_PIXELS = 4
+# El QR chico: solo se lee con la foto ampliada, como el de un ticket real escaneado.
+SMALL_QR_MODULE_PIXELS = 3
 QR_QUIET_ZONE_MODULES = 4  # margen blanco que pide la norma del QR alrededor del código
 QR_RECEIPT_SHAPE = (600, 420)  # más grande que RECEIPT_SHAPE para que entre el QR de 4 píxeles
 QR_RECEIPT_CORNER = (100, 300)  # arriba, izquierda del comprobante con QR dentro de la foto
@@ -146,13 +148,13 @@ def receipt_photo_png() -> bytes:
     return png(place(receipt(), uniform(DARK_GRAY), upright_quad(top=150, left=350)))
 
 
-def qr_code(text: str) -> Image:
+def qr_code(text: str, module_pixels: int = QR_MODULE_PIXELS) -> Image:
     """El QR del texto, generado con OpenCV, ampliado y con su margen blanco, en BGR."""
     modules = cv2.QRCodeEncoder.create().encode(text)
     enlarged = cv2.resize(
-        modules, None, fx=QR_MODULE_PIXELS, fy=QR_MODULE_PIXELS, interpolation=cv2.INTER_NEAREST
+        modules, None, fx=module_pixels, fy=module_pixels, interpolation=cv2.INTER_NEAREST
     )
-    quiet_zone = QR_QUIET_ZONE_MODULES * QR_MODULE_PIXELS
+    quiet_zone = QR_QUIET_ZONE_MODULES * module_pixels
     framed = cv2.copyMakeBorder(
         enlarged, quiet_zone, quiet_zone, quiet_zone, quiet_zone, cv2.BORDER_CONSTANT, value=WHITE
     )
@@ -168,10 +170,10 @@ def side_by_side(left: Image, right: Image) -> Image:
     return canvas
 
 
-def receipt_photo_with_qr_png(text: str) -> bytes:
+def receipt_photo_with_qr_png(text: str, module_pixels: int = QR_MODULE_PIXELS) -> bytes:
     """Un comprobante con el QR del texto abajo, sobre un fondo oscuro parejo, en PNG."""
     paper = receipt(QR_RECEIPT_SHAPE)
-    code = qr_code(text)
+    code = qr_code(text, module_pixels)
     paper_height, paper_width = QR_RECEIPT_SHAPE
     code_size = code.shape[0]
     top = paper_height - code_size - MARGIN

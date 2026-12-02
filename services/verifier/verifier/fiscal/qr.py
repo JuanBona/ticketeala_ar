@@ -23,7 +23,7 @@ import binascii
 import json
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -55,6 +55,9 @@ RECEIPT_TYPE_PATTERN = re.compile(r"^[0-9]{1,3}$")  # "Numérico hasta 3 dígito
 CURRENCY_CODE_LENGTH = 3
 BASE64_BLOCK = 4
 URL_SAFE_TO_STANDARD = str.maketrans("-_", "+/")
+# El QR de un ticket real escaneado solo se leyó con la foto 1,5 veces más grande y
+# interpolación cúbica: con lineal, o ampliando la imagen del OCR, no.
+QR_ENLARGE_FACTOR = 1.5
 
 
 class NotFiscalQrError(ValueError):
@@ -75,7 +78,20 @@ class FiscalQr:
     currency: str | None
 
 
-def read_fiscal_qr(images: Sequence[Image]) -> FiscalQr | None:
+def qr_search_images(ocr_image: Image, photo: Image) -> Iterator[Image]:
+    """UC-02 paso 6: dónde se busca el QR, en orden: la imagen del OCR, la foto original y la foto
+    ampliada.
+
+    Es un generador: la ampliación solo se calcula si en las dos primeras no hubo QR de ARCA.
+    """
+    yield ocr_image
+    yield photo
+    yield cv2.resize(
+        photo, None, fx=QR_ENLARGE_FACTOR, fy=QR_ENLARGE_FACTOR, interpolation=cv2.INTER_CUBIC
+    )
+
+
+def read_fiscal_qr(images: Iterable[Image]) -> FiscalQr | None:
     """UC-02 paso 6: el primer QR de ARCA válido, probando las imágenes en orden; None si no hay."""
     for image in images:
         for text in find_qr_texts(image):

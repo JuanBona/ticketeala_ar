@@ -4,9 +4,9 @@ import base64
 
 import numpy as np
 from fiscal_qr_samples import arca_qr_url, qr_url_with_parameter, synthetic_arca_json
-from synthetic_images import PAPER_GRAY, qr_code, side_by_side
+from synthetic_images import PAPER_GRAY, SMALL_QR_MODULE_PIXELS, qr_code, side_by_side
 
-from verifier.fiscal.qr import read_fiscal_qr
+from verifier.fiscal.qr import qr_search_images, read_fiscal_qr
 
 BLANK_PAPER = np.full((300, 300, 3), PAPER_GRAY, np.uint8)
 
@@ -118,3 +118,18 @@ def test_second_image_is_read_when_the_first_has_no_qr() -> None:
     images = [BLANK_PAPER, qr_code(arca_qr_url(synthetic_arca_json()))]
 
     assert read_fiscal_qr(images) is not None
+
+
+def test_small_qr_is_not_read_in_the_photo_as_is() -> None:
+    small_qr = qr_code(arca_qr_url(synthetic_arca_json()), SMALL_QR_MODULE_PIXELS)
+
+    assert read_fiscal_qr([BLANK_PAPER, small_qr]) is None
+
+
+def test_small_qr_is_read_in_the_enlarged_photo() -> None:
+    small_qr = qr_code(arca_qr_url(synthetic_arca_json()), SMALL_QR_MODULE_PIXELS)
+
+    fiscal_qr = read_fiscal_qr(qr_search_images(BLANK_PAPER, small_qr))
+
+    assert fiscal_qr is not None
+    assert fiscal_qr.arca_json == synthetic_arca_json()

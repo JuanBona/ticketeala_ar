@@ -20,7 +20,7 @@ from verifier.contract import (
     VerificationStatus,
     VerifiedResult,
 )
-from verifier.fiscal.qr import FiscalQr, read_fiscal_qr
+from verifier.fiscal.qr import FiscalQr, qr_search_images, read_fiscal_qr
 from verifier.image.base import Image
 from verifier.image.dhash import compute_dhash, hash_region
 from verifier.image.paper import PaperRegion, find_paper
@@ -91,13 +91,13 @@ def decode_image(image_bytes: bytes) -> Image:
 def _read_receipt(image: Image, paper: PaperRegion | None, ocr: OcrProvider) -> ReceiptReading:
     """12.5: se endereza una vez; el dHash antes de CLAHE (D42) y CLAHE solo para el OCR (D39).
 
-    El QR fiscal se busca primero en la imagen del OCR y, si no está, en la foto original.
+    El QR fiscal se busca en la imagen del OCR, en la foto original y en la foto ampliada.
     """
     straightened = straighten_receipt(image, paper)
     dhash = compute_dhash(hash_region(image, paper, straightened))
     ocr_image = enhance_contrast(straightened.image)
     # El QR se lee antes del OCR: con el OCR caído y el QR legible se sigue con sus datos (D30).
-    fiscal_qr = read_fiscal_qr([ocr_image, image])
+    fiscal_qr = read_fiscal_qr(qr_search_images(ocr_image, image))
     return ReceiptReading(ocr.read(ocr_image), fiscal_qr, dhash)
 
 

@@ -8,7 +8,11 @@ import pytest
 from contract_schema import RESULT_DEFINITION, validation_errors
 from fiscal_qr_samples import arca_qr_url, qr_url_with_parameter, synthetic_arca_json
 from ocr_doubles import CountingOcr, OcrWithReadFields, UnavailableOcr
-from synthetic_images import receipt_photo_png, receipt_photo_with_qr_png
+from synthetic_images import (
+    SMALL_QR_MODULE_PIXELS,
+    receipt_photo_png,
+    receipt_photo_with_qr_png,
+)
 
 from verifier.contract import RESULT_ADAPTER, Request, Result
 from verifier.ocr.base import OcrUnavailableError
@@ -111,6 +115,15 @@ def test_currency_comes_from_the_qr_and_not_from_the_declared_one(
     document = as_document(verify(request, photo, CountingOcr()))
 
     assert document["campos"]["moneda"] == {"valor": "ARS", "confianza": None}
+
+
+def test_small_qr_is_read_in_the_enlarged_photo(queue_request_document: dict[str, Any]) -> None:
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+    photo = receipt_photo_with_qr_png(arca_qr_url(synthetic_arca_json()), SMALL_QR_MODULE_PIXELS)
+
+    document = as_document(verify(request, photo, CountingOcr()))
+
+    assert document["qr"] == synthetic_arca_json()
 
 
 def test_broken_qr_does_not_stop_the_verification(queue_request_document: dict[str, Any]) -> None:
