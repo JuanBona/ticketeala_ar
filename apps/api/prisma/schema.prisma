@@ -168,6 +168,7 @@ model Employee {
   travelRequestsToApprove   TravelRequest[]       @relation("Approver")
   loadedQuotes              Quote[]
   approvedParameterVersions ParameterVersion[]
+  approvedExpenseReports    ExpenseReport[]       @relation("ExpenseReportApprover")
   receiptCorrections        ReceiptCorrection[]
   reviewedVerifications     ReceiptVerification[] @relation("VerificationReviewer")
 
@@ -378,14 +379,17 @@ model TravelAllowance {
 // ===== Expense reports and expenses =====
 
 model ExpenseReport {
-  id              Int                 @id @default(autoincrement())
-  travelRequestId Int                 @unique @map("id_solicitud")
-  submittedOn     DateTime?           @map("fecha_presentacion") @db.Date
-  status          ExpenseReportStatus @default(DRAFT) @map("estado")
-  total           Decimal             @default(0) @db.Decimal(12, 2) // frozen at approval
-  remark          String?             @map("observacion") @db.VarChar(500)
+  id                     Int                 @id @default(autoincrement())
+  travelRequestId        Int                 @unique @map("id_solicitud")
+  submittedOn            DateTime?           @map("fecha_presentacion") @db.Date
+  status                 ExpenseReportStatus @default(DRAFT) @map("estado")
+  total                  Decimal             @default(0) @db.Decimal(12, 2) // frozen at approval
+  remark                 String?             @map("observacion") @db.VarChar(500)
+  approverEmployeeNumber Int?                @map("legajo_aprobador") // D45: Contaduría user who approved
+  approvedAt             DateTime?           @map("fecha_aprobacion") @db.Timestamptz // D45
 
   travelRequest TravelRequest @relation(fields: [travelRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  approver      Employee?     @relation("ExpenseReportApprover", fields: [approverEmployeeNumber], references: [employeeNumber], onDelete: NoAction, onUpdate: NoAction)
   expenses      Expense[]
 
   @@map("rendicion")

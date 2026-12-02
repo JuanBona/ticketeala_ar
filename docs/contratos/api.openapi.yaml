@@ -619,6 +619,23 @@ paths:
         - ReceiptAlerts
       x-roles:
         - contaduria
+  /expense-reports/submitted:
+    get:
+      operationId: ExpenseReportsController_listSubmitted
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SubmittedReportItem'
+      tags:
+        - ExpenseReports
+      x-roles:
+        - contaduria
   /expense-reports/{expenseReportId}:
     get:
       operationId: ExpenseReportsController_findSummary
@@ -672,6 +689,62 @@ paths:
         - ExpenseReports
       x-roles:
         - empleado
+  /expense-reports/{expenseReportId}/observation:
+    post:
+      operationId: ExpenseReportsController_observe
+      parameters:
+        - name: expenseReportId
+          required: true
+          in: path
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ObserveReportRequest'
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseReportSummary'
+        '404':
+          description: La rendición no existe.
+        '409':
+          description: La rendición no está presentada.
+      tags:
+        - ExpenseReports
+      x-roles:
+        - contaduria
+  /expense-reports/{expenseReportId}/approval:
+    post:
+      operationId: ExpenseReportsController_approve
+      parameters:
+        - name: expenseReportId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseReportSummary'
+        '404':
+          description: La rendición no existe.
+        '409':
+          description: La rendición no está presentada.
+        '422':
+          description: Tiene alertas pendientes (RN13, 8a).
+      tags:
+        - ExpenseReports
+      x-roles:
+        - contaduria
 info:
   title: AMR Viajes API
   description: 'Contrato API ↔ web y móvil. Generado desde el código: no editar a mano.'
@@ -1640,6 +1713,9 @@ components:
           maxLength: 500
       required:
         - message
+    SubmittedReportItem:
+      type: object
+      properties: {}
     ReportExpenseItem:
       type: object
       properties:
@@ -1747,5 +1823,8 @@ components:
         - advancedAmount
         - estimatedBalance
         - expenses
+    ObserveReportRequest:
+      type: object
+      properties: {}
 security:
   - bearer: []

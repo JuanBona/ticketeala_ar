@@ -17,6 +17,7 @@ import { VerifyResultService } from './verify-result.service.js';
 import { ReceiptAlertsController } from './receipt-alerts.controller.js';
 import { ReceiptsController } from './receipts.controller.js';
 import { ExpenseReportsController } from './expense-reports.controller.js';
+import { ExpenseReportReviewService } from './expense-report-review.service.js';
 import { ExpenseReportSubmissionService } from './expense-report-submission.service.js';
 import { ExpenseReportSummaryService } from './expense-report-summary.service.js';
 
@@ -47,6 +48,7 @@ import { ExpenseReportSummaryService } from './expense-report-summary.service.js
     AlertResolutionService,
     ExpenseReportSummaryService,
     ExpenseReportSubmissionService,
+    ExpenseReportReviewService,
   ],
 })
 export class ReceiptsModule {}
