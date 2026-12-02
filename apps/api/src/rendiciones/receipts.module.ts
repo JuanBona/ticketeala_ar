@@ -1,6 +1,7 @@
 // Receipt upload and verification (UC-02) and Contaduría's alert tray (UC-05).
 import { Module } from '@nestjs/common';
 import { AdministrationModule } from '../administracion/administration.module.js';
+import { AlertDetailService } from './alert-detail.service.js';
 import { AlertTrayService } from './alert-tray.service.js';
 import { PoliciesModule } from '../politicas/policies.module.js';
 import { TravelRequestsModule } from '../solicitudes/travel-requests.module.js';
@@ -34,6 +35,7 @@ import { ReceiptsController } from './receipts.controller.js';
     VerifyResultService,
     VerifyResultConsumer,
     AlertTrayService,
+    AlertDetailService,
   ],
 })
 export class ReceiptsModule {}

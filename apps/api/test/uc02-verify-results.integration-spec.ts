@@ -176,6 +176,24 @@ describe('UC-02 verification results', () => {
     expect(verification!.reviewStatus).toBe('PENDING');
   });
 
+  it('D43: stores the expense the engine named as similar when S08 fails', async () => {
+    const { expenseReportId } = await findExpense();
+    const original = await client.expense.create({
+      data: {
+        expenseReportId,
+        issuedOn: new Date('2026-11-01'),
+        amount: '9000.00',
+      },
+    });
+    const result = { ...verifiedResult(), similar_a: original.id };
+    expect(resultContractErrors(result)).toEqual([]);
+
+    await service.apply(result);
+
+    const { verification } = await findExpense();
+    expect(verification!.similarExpenseId).toBe(original.id);
+  });
+
   it('an aceptado needs no review', async () => {
     await service.apply(verifiedResult());
 

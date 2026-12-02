@@ -403,10 +403,11 @@ model Expense {
   verificationJobId  String?                   @map("job_verificacion") @db.Uuid // D23: job whose result is awaited; a result with another job_id is stale
   active             Boolean                   @default(true) @map("activo") // RN28; false when DUPLICATE_REJECTED (D25)
 
-  expenseReport ExpenseReport        @relation(fields: [expenseReportId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  supplier      Supplier?            @relation(fields: [supplierCuit], references: [cuit], onDelete: NoAction, onUpdate: NoAction)
+  expenseReport ExpenseReport         @relation(fields: [expenseReportId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplier      Supplier?             @relation(fields: [supplierCuit], references: [cuit], onDelete: NoAction, onUpdate: NoAction)
   verification  ReceiptVerification?
   corrections   ReceiptCorrection[]
+  similarIn     ReceiptVerification[] @relation("SimilarExpense")
 
   @@map("gasto")
 }
@@ -461,10 +462,12 @@ model ReceiptVerification {
   reviewStatus     ReviewStatus         @default(NOT_REQUIRED) @map("estado_revision")
   ocrResponse      Json?                @map("respuesta_ocr")
   qrData           Json?                @map("datos_qr")
+  similarExpenseId Int?                 @map("id_gasto_similar") // D43: expense with the closest image when S08 fails
 
-  expense    Expense              @relation(fields: [expenseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  parameters ParameterVersion     @relation(fields: [parameterVersion], references: [number], onDelete: NoAction, onUpdate: NoAction)
-  signals    VerificationSignal[]
+  expense        Expense              @relation(fields: [expenseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  similarExpense Expense?             @relation("SimilarExpense", fields: [similarExpenseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  parameters     ParameterVersion     @relation(fields: [parameterVersion], references: [number], onDelete: NoAction, onUpdate: NoAction)
+  signals        VerificationSignal[]
 
   @@map("verificacion_comprobante")
 }

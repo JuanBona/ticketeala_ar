@@ -505,6 +505,28 @@ paths:
         - ReceiptAlerts
       x-roles:
         - contaduria
+  /receipt-alerts/{expenseId}:
+    get:
+      operationId: ReceiptAlertsController_findDetail
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertDetailResponse'
+        '404':
+          description: El gasto no existe o el motor no lo derivó a alerta.
+      tags:
+        - ReceiptAlerts
+      x-roles:
+        - contaduria
 info:
   title: AMR Viajes API
   description: 'Contrato API ↔ web y móvil. Generado desde el código: no editar a mano.'
@@ -1291,5 +1313,103 @@ components:
         - score
         - verifiedAt
         - failedSignals
+    CaptureLocation:
+      type: object
+      properties:
+        latitude:
+          type: string
+          description: Decimal degrees, as text to keep every digit.
+        longitude:
+          type: string
+        capturedAt:
+          type: string
+          nullable: true
+          description: ISO 8601; null if the phone did not send it.
+      required:
+        - latitude
+        - longitude
+        - capturedAt
+    SimilarExpense:
+      type: object
+      properties:
+        expenseId:
+          type: number
+        imageUrl:
+          type: string
+          nullable: true
+          description: Signed link to its photo, valid for a few minutes; null if it has no photo.
+        issuedOn:
+          type: string
+          description: YYYY-MM-DD.
+        amount:
+          type: string
+          description: Text with 2 decimals.
+        currency:
+          type: string
+          description: ISO 4217.
+      required:
+        - expenseId
+        - imageUrl
+        - issuedOn
+        - amount
+        - currency
+    AlertDetailResponse:
+      type: object
+      properties:
+        reviewStatus:
+          enum:
+            - sin_revision
+            - pendiente
+            - resuelta
+          type: string
+        qr:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: Fiscal QR as ARCA defines it; null without QR.
+        expenseId:
+          type: number
+        travelRequestId:
+          type: number
+        employeeNumber:
+          type: number
+        employeeName:
+          type: string
+        destination:
+          type: string
+          description: City and country of the trip.
+        imageUrl:
+          type: string
+          nullable: true
+          description: 'Signed link to the photo, valid for a few minutes (RNF08: shown, not downloaded); null without photo.'
+        fields:
+          $ref: '#/components/schemas/ReadReceiptFields'
+        verification:
+          $ref: '#/components/schemas/VerificationSummary'
+        capture:
+          nullable: true
+          description: Null without the employee's consent (Ley 25.326).
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/CaptureLocation'
+        similarExpense:
+          nullable: true
+          description: Null unless S08 failed and the engine named the original (D43).
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/SimilarExpense'
+      required:
+        - reviewStatus
+        - qr
+        - expenseId
+        - travelRequestId
+        - employeeNumber
+        - employeeName
+        - destination
+        - imageUrl
+        - fields
+        - verification
+        - capture
+        - similarExpense
 security:
   - bearer: []

@@ -41,6 +41,8 @@ export interface VerifyResult {
   decision?: 'aceptado' | 'revision' | 'alerta';
   respuesta_ocr?: object | null;
   duplicado_de?: number;
+  /** D43: the expense with the closest image, only when S08 fails. */
+  similar_a?: number;
   detalle?: string;
 }
 
