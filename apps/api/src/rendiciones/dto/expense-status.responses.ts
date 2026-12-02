@@ -55,7 +55,7 @@ export class ExpenseStatusResponse {
   expenseReportId: number;
   @ApiProperty({ enum: VERIFICATION_STATUS_NAMES })
   verificationStatus: (typeof VERIFICATION_STATUS_NAMES)[number];
-  /** D25: photos already rejected for this expense (N of D21). */
+  /** D21, D25: photos the engine already processed for this expense (an engine error does not count). */
   imageAttempts: number;
   /** Signed link to the photo, valid for a few minutes; null if the expense has no photo. */
   imageUrl: string | null;

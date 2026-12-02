@@ -1073,7 +1073,7 @@ components:
           type: number
         imageAttempts:
           type: number
-          description: 'D25: photos already rejected for this expense (N of D21).'
+          description: 'D21, D25: photos the engine already processed for this expense (an engine error does not count).'
       required:
         - verificationStatus
         - expenseId
@@ -1183,7 +1183,7 @@ components:
           type: number
         imageAttempts:
           type: number
-          description: 'D25: photos already rejected for this expense (N of D21).'
+          description: 'D21, D25: photos the engine already processed for this expense (an engine error does not count).'
         imageUrl:
           type: string
           nullable: true
