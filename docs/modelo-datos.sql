@@ -260,7 +260,8 @@ CREATE TABLE verificacion_comprobante (
   decision          decision_verificacion NOT NULL,
   estado_revision   estado_revision NOT NULL DEFAULT 'sin_revision',
   respuesta_ocr     jsonb,                     -- respuesta cruda del proveedor (trazabilidad)
-  datos_qr          jsonb
+  datos_qr          jsonb,
+  id_gasto_similar  integer REFERENCES gasto(id)  -- D43: gasto con la imagen más parecida si S08 da falla
 );
 
 CREATE TABLE senal_verificacion (

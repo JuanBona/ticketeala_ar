@@ -117,6 +117,7 @@ async function createVerification(
       reviewStatus: initialReviewStatus(decision),
       ocrResponse: (result.respuesta_ocr ?? undefined) as Prisma.InputJsonValue,
       qrData: (result.qr ?? undefined) as Prisma.InputJsonValue,
+      similarExpenseId: result.similar_a,
       signals: { create: toSignalRows(result, signalIds) },
     },
   });

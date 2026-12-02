@@ -12,6 +12,7 @@ import type {
   VerificationSummary,
 } from './dto/expense-status.responses.js';
 import type { VERIFICATION_STATUS_NAMES } from './dto/receipt-upload.responses.js';
+import type { Expense } from '../generated/prisma/client.js';
 import type { OwnedExpense } from './expense.service.js';
 
 /** UC-02 4a: the engine does not say which check failed (D21 stores no detail), so the message covers both. */
@@ -69,7 +70,8 @@ export function toExpenseStatus(
   };
 }
 
-function toReadFields(expense: OwnedExpense): ReadReceiptFields {
+/** UC-02 step 9 and UC-05 step 4: the fields read from the receipt. */
+export function toReadFields(expense: Expense): ReadReceiptFields {
   return {
     // Date columns come back at UTC midnight, so the first 10 characters are the calendar date.
     issuedOn: expense.issuedOn.toISOString().slice(0, 10),
@@ -84,7 +86,8 @@ function toReadFields(expense: OwnedExpense): ReadReceiptFields {
   };
 }
 
-function toVerificationSummary(
+/** UC-02 step 9 and UC-05 step 4: score, decision and each signal with its explanation. */
+export function toVerificationSummary(
   verification: NonNullable<OwnedExpense['verification']>,
 ): VerificationSummary {
   return {
