@@ -13,7 +13,8 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
 | 4 | Hecho (PR #18) | `feat/verifier-image` | S01 (nitidez de Crete y brillo medio sobre la región del papel, D39 y D40) y preprocesamiento: papel por color, perspectiva y CLAHE; `tools/inspect_images.py` para calibrar | 4 |
 | 4 (ajustes) | Hecho (PR #19) | `fix/verifier-contract-sharpness` | Contrato a la nitidez de Crete (D40): descripción y techo 100 de `nitidez`, ejemplos, comentario de `calidad_imagen` | — |
 | 5 | Hecho (PR #20) | `feat/verifier-transport` | Pipeline, `POST /verify`, worker de Redis Streams, almacenamiento S3 y OCR falso. Destraba la integración con la API | La parte de `POST /verify` del 8 |
-| 6 | Pendiente | `feat/verifier-ocr` | Adaptador de Google Vision, extracción de campos, QR fiscal (con la especificación de ARCA citada), S02 y S03 | 5 y 6 |
+| 6 | En curso | `feat/verifier-ocr` | Adaptador de Google Vision, extracción de campos, QR fiscal (con la especificación de ARCA citada), S02 y S03 | 5 y 6 |
+| 6 (parte 1) | En curso | `feat/verifier-qr` | Lectura del QR fiscal de ARCA con OpenCV, moneda del QR (D31), regla de campos clave (D45) y D44 (Google Vision); `tools/read_qr.py` para probar con fotos | 6 |
 | 7 | Pendiente | `feat/verifier-duplicates-trip` | S07, dHash y S08, haversine, S09, S10, S11 y S12 | 7 (S12 no está en ningún prompt: viene del plan) |
 | 8 | Pendiente | `feat/verifier-eval` | `eval/run_eval.py` y las métricas de UC-09 | 9 |
 
@@ -37,8 +38,8 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
   iteración 3 un control del tamaño del texto en píxeles.
 - **Confirmar el corte de Crete con más fotos movidas:** hoy separa las ilegibles de las legibles
   por 0,67 puntos (76,81 contra 77,48), con solo dos fotos ilegibles.
-- **Paso 6:** convertir la moneda del QR de ARCA (`PES`, `DOL`, …) a ISO 4217 (`ARS`, `USD`, …),
-  como exige `campos.moneda` (D31).
+- ~~**Paso 6:** convertir la moneda del QR de ARCA (`PES`, `DOL`, …) a ISO 4217 (`ARS`, `USD`, …),
+  como exige `campos.moneda` (D31).~~ Hecho en el paso 6, parte 1 (`verifier/fiscal/currencies.py`).
 - **Paso 6:** leer la orientación del texto que devuelve Google Vision. El paso 4 no gira las fotos
   sacadas de costado: nitidez y brillo no cambian con la rotación, y saber si girar 90° o 270°
   requiere leer el texto.

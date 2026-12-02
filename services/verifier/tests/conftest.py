@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from verifier.contract import Context, ReadFields
+from verifier.fiscal.qr import fiscal_qr_from_arca_json
 from verifier.signals.base import SignalInput
 
 EXAMPLES_DIRECTORY = (
@@ -52,7 +53,7 @@ def read_fields_document(verified_result_document: dict[str, Any]) -> dict[str, 
 @pytest.fixture
 def build_signal_input() -> Callable[[dict[str, Any]], SignalInput]:
     """Arma la entrada de las señales con los campos dados, el QR y el contexto de los ejemplos."""
-    qr = read_example_document("resultado-verificado.json")["qr"]
+    qr = fiscal_qr_from_arca_json(read_example_document("resultado-verificado.json")["qr"])
     context = Context.model_validate_json(
         json.dumps(read_example_document("pedido-http.json")["contexto"])
     )

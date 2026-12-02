@@ -1,12 +1,19 @@
-"""Penalización, puntaje y decisión del motor (punto 12.5, D20, D21, D37)."""
+"""Penalización, puntaje y decisión del motor (punto 12.5, D20, D21, D37, D45)."""
 
 import json
 from typing import Any
 
 import pytest
 
-from verifier.contract import Decision, Parameters, SignalCode, SignalResult, VerificationStatus
-from verifier.scoring import decide, penalty, score
+from verifier.contract import (
+    Decision,
+    Parameters,
+    ReadFields,
+    SignalCode,
+    SignalResult,
+    VerificationStatus,
+)
+from verifier.scoring import decide, penalty, require_review_without_key_fields, score
 
 FIRST_ATTEMPT = 1
 LAST_ATTEMPT = 3  # intentos_maximos_imagen de la versión 1 (N de D21)
@@ -191,6 +198,18 @@ def test_forced_image_is_flagged(parameters: Parameters) -> None:
     verdict = decide(results_with(S01=SignalResult.FAIL), parameters, LAST_ATTEMPT)
 
     assert verdict.image_forced is True
+
+
+def test_missing_key_field_keeps_alert(
+    parameters: Parameters, read_fields_document: dict[str, Any]
+) -> None:
+    read_fields_document["total"] = {"valor": None, "confianza": None}
+    read_fields = ReadFields.model_validate_json(json.dumps(read_fields_document))
+    alert = decide(results_with(S04=SignalResult.FAIL), parameters, FIRST_ATTEMPT)
+
+    verdict = require_review_without_key_fields(alert, read_fields)
+
+    assert verdict.decision is Decision.ALERT
 
 
 def test_decision_requires_every_signal(parameters: Parameters) -> None:

@@ -1,7 +1,9 @@
-"""Dobles del OCR para los tests: uno que cuenta las llamadas y otro que no responde."""
+"""Dobles del OCR para los tests: uno que cuenta las llamadas, otro que no lee algunos campos y
+otro que no responde."""
 
 from pathlib import Path
 
+from verifier.contract import ReadField
 from verifier.image.base import Image
 from verifier.ocr.base import OcrReading, OcrUnavailableError
 from verifier.ocr.fake import FakeOcr
@@ -20,6 +22,25 @@ class CountingOcr:
     def read(self, image: Image) -> OcrReading:
         self.calls += 1
         return self._fake.read(image)
+
+
+class OcrWithReadFields:
+    """La grabación sintética con algunos campos cambiados ({"total": None}: total ilegible).
+
+    Las claves son los nombres del modelo (total, date, cuit, foreign_tax_id, …).
+    """
+
+    def __init__(self, values: dict[str, str | None]) -> None:
+        self._fake = FakeOcr(SYNTHETIC_RECORDING)
+        self._values = values
+
+    def read(self, image: Image) -> OcrReading:
+        reading = self._fake.read(image)
+        changed = {
+            name: ReadField(value=value, confidence=None if value is None else 1.0)
+            for name, value in self._values.items()
+        }
+        return OcrReading(reading.raw_response, reading.read_fields.model_copy(update=changed))
 
 
 class UnavailableOcr:

@@ -1,9 +1,16 @@
-"""Penalización, puntaje y decisión del motor (punto 12.5, D20, D21, D37)."""
+"""Penalización, puntaje y decisión del motor (punto 12.5, D20, D21, D37, D45)."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from verifier.contract import Decision, Parameters, SignalCode, SignalResult, VerificationStatus
+from verifier.contract import (
+    Decision,
+    Parameters,
+    ReadFields,
+    SignalCode,
+    SignalResult,
+    VerificationStatus,
+)
 
 MAXIMUM_SCORE = 100
 
@@ -53,9 +60,36 @@ def decide(results: SignalResults, parameters: Parameters, attempt: int) -> Verd
     decision = _decision_for(results, parameters, verdict_score)
     # Si S01 falla y no se rechazó, es el intento N: se procesó igual.
     image_forced = results[SignalCode.S01] is SignalResult.FAIL
-    if image_forced and decision is Decision.ACCEPTED:
-        decision = Decision.REVIEW
+    if image_forced:
+        decision = _at_least_review(decision)
     return Verdict(VerificationStatus.VERIFIED, verdict_score, decision, image_forced)
+
+
+def require_review_without_key_fields(verdict: Verdict, read_fields: ReadFields) -> Verdict:
+    """D45: sin total, fecha o emisor identificado, la decisión es como mínimo revision (como D21).
+
+    El emisor está identificado con el CUIT o, en un comprobante del exterior, con su id fiscal.
+    """
+    if verdict.decision is None or has_key_fields(read_fields):
+        return verdict
+    return replace(verdict, decision=_at_least_review(verdict.decision))
+
+
+def has_key_fields(read_fields: ReadFields) -> bool:
+    """D45: se leyeron el total, la fecha y el CUIT o el id fiscal extranjero del emisor."""
+    issuer_identified = (
+        read_fields.cuit.value is not None or read_fields.foreign_tax_id.value is not None
+    )
+    return (
+        read_fields.total.value is not None
+        and read_fields.date.value is not None
+        and issuer_identified
+    )
+
+
+def _at_least_review(decision: Decision) -> Decision:
+    """D21 y D45: aceptado baja a revision; revision y alerta quedan como están."""
+    return Decision.REVIEW if decision is Decision.ACCEPTED else decision
 
 
 def _decision_for(results: SignalResults, parameters: Parameters, verdict_score: int) -> Decision:

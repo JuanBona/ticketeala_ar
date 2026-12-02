@@ -12,7 +12,9 @@ Este archivo lo resume para programar; ante dudas, manda el PDF (salvo `docs/dec
    rechazos se procesa igual (D21). Luego se corrige la perspectiva, solo si el papel no toca el
    borde y su cuadrilátero deja afuera como mucho el 2,5 % del papel (D39), y se aplica CLAHE a la
    imagen del OCR.
-2. **Post-procesamiento fiscal.** Decodificar el QR fiscal y contrastarlo con el OCR. Dígito
+2. **Post-procesamiento fiscal.** Decodificar el QR fiscal y contrastarlo con el OCR. Solo cuenta
+   el QR de ARCA (`afip.gob.ar` o `arca.gob.ar`, parámetro `p` con el JSON en base64); uno de otro
+   dominio, un `p` que no es base64 o un JSON roto se ignoran, como si no hubiera QR. Dígito
    verificador del CUIT (módulo 11, pesos 5-4-3-2-7-6-5-4-3-2). CAE de 14 dígitos y vigente.
    Importes en formato argentino (punto de miles, coma decimal). En facturas A, la suma de los
    conceptos = total con tolerancia de un peso (D18).
@@ -77,6 +79,9 @@ Se evalúa en orden y gana la primera condición que se cumple (D20):
 Imagen forzada (S01 no pasa en el intento N, D21): se procesa igual y la decisión es como mínimo
 `revision`: si la tabla da `aceptado`, queda `revision`; si da `alerta`, queda `alerta`.
 
+Campos clave (D45): si falta el total, la fecha o la identificación del emisor (CUIT o id fiscal
+extranjero), la decisión también es como mínimo `revision`, de la misma forma.
+
 Cada señal devuelve `resultado`, `valor_observado`, `penalizacion` y `detalle` en lenguaje llano
 (ej.: "La foto se tomó a 120 km del destino; si la sacaste al volver, podés ignorar este aviso").
 
@@ -96,8 +101,9 @@ tope, cantidad, moneda de la política y tipo de cambio si la moneda difiere (D2
 de captura si hay; dHash del empleado (12 meses) y claves fiscales de todos los gastos activos
 (D28); historial para S12; valores de los parámetros con su versión (D23).
 
-**Moneda del comprobante (D28, D31).** La del QR, convertida de código de ARCA a ISO 4217; sin QR,
-la declarada. Así el resultado siempre trae moneda y `GASTO.moneda` nunca queda sin valor.
+**Moneda del comprobante (D28, D31).** La del QR, convertida de código de ARCA (tabla "Monedas" de
+las Tablas del sistema de factura electrónica) a ISO 4217; sin QR, o con un código de una moneda
+que ya no existe, la declarada. Así el resultado siempre trae moneda y `GASTO.moneda` nunca queda sin valor.
 
 **Salida** (`verify.results`): `job_id`, `gasto_id`, `estado` y resultado según el estado (D21):
 
