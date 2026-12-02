@@ -1,4 +1,4 @@
-"""Arma el Resultado: S01, preprocesamiento, OCR, señales y puntaje (12.5, D20, D39)."""
+"""Arma el Resultado: S01, preprocesamiento, OCR, extracción, señales y puntaje (12.5, D20, D39)."""
 
 from dataclasses import dataclass
 
@@ -6,11 +6,8 @@ import cv2
 import numpy as np
 
 from verifier.contract import (
-    Context,
-    CurrencyField,
     ImageQuality,
     Parameters,
-    ReadFields,
     RejectedImageResult,
     Request,
     Result,
@@ -20,6 +17,7 @@ from verifier.contract import (
     VerificationStatus,
     VerifiedResult,
 )
+from verifier.extraction.fields import extract_fields, to_read_fields
 from verifier.image.base import Image
 from verifier.image.dhash import compute_dhash, hash_region
 from verifier.image.paper import PaperRegion, find_paper
@@ -108,7 +106,10 @@ def _verified(
     request: Request, image_check: ImageCheck, analysis: ImageAnalysis
 ) -> VerifiedResult:
     """D20: las 12 señales, puntaje y decisión; con la foto forzada, mínimo revision (D21)."""
-    read_fields = _with_declared_currency(analysis.reading.read_fields, request.context)
+    # Sin QR hasta el paso 6, la moneda es la que declaró el empleado (D31).
+    read_fields = to_read_fields(
+        extract_fields(analysis.reading.text), request.context.declared_currency
+    )
     # Sin QR hasta el paso 6: S03 todavía no está implementada.
     signal_input = SignalInput(read_fields=read_fields, qr=None, context=request.context)
     outcomes = _signal_outcomes(image_check.s01, signal_input, request.parameters)
@@ -133,12 +134,6 @@ def _verified(
         decision=verdict.decision,
         ocr_response=analysis.reading.raw_response,
     )
-
-
-def _with_declared_currency(read_fields: ReadFields, context: Context) -> ReadFields:
-    """D31: sin QR, la moneda del comprobante es la que declaró el empleado."""
-    declared = CurrencyField(value=context.declared_currency, confidence=None)
-    return read_fields.model_copy(update={"currency": declared})
 
 
 def _signal_outcomes(

@@ -1,16 +1,14 @@
 """OCR falso: devuelve una respuesta grabada, para probar sin red ni costo (D28).
 
-La grabación es un JSON con "respuesta_ocr" (la respuesta cruda de Google Vision, de donde sale el
-texto con el mismo lector que usa el adaptador real) y "campos" (los campos ya extraídos, en el
-formato del contrato). Todavía no hay extracción real: llega en el paso 6.
+La grabación es un JSON con "respuesta_ocr", la respuesta cruda de Google Vision: de ahí sale el
+texto con el mismo lector que usa el adaptador real, y de ese texto, los campos (D50). Es el formato
+que guarda tools/record_vision.py. Si además trae "campos", son los valores correctos que usan los
+tests; el OCR falso no los mira.
 """
 
 import json
 from pathlib import Path
 
-from pydantic import ValidationError
-
-from verifier.contract import ReadFields
 from verifier.image.base import Image
 from verifier.ocr.base import OcrReading
 from verifier.ocr.vision_response import parse_vision_response
@@ -35,19 +33,14 @@ def _load_recording(path: Path) -> OcrReading:
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
         raw_response = document["respuesta_ocr"]
-        read_fields = ReadFields.model_validate_json(json.dumps(document["campos"]))
     except (OSError, json.JSONDecodeError) as error:
         raise InvalidRecordingError(
             f"No se pudo leer la grabación del OCR {path}: {error}"
         ) from error
     except KeyError as error:
         raise InvalidRecordingError(f"A la grabación del OCR {path} le falta {error}") from error
-    except ValidationError as error:
+    if not isinstance(raw_response, dict):
         raise InvalidRecordingError(
-            f"Los campos de la grabación del OCR {path} no cumplen el contrato: {error}"
-        ) from error
-    return OcrReading(
-        raw_response=raw_response,
-        read_fields=read_fields,
-        text=parse_vision_response(raw_response),
-    )
+            f"En la grabación del OCR {path}, respuesta_ocr no es un objeto JSON"
+        )
+    return OcrReading(raw_response=raw_response, text=parse_vision_response(raw_response))

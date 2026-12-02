@@ -15,13 +15,14 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
 | 5 | Hecho (PR #20) | `feat/verifier-transport` | Pipeline, `POST /verify`, worker de Redis Streams, almacenamiento S3 y OCR falso. Destraba la integración con la API | La parte de `POST /verify` del 8 |
 | 6 | En curso | `feat/verifier-ocr` | Adaptador de Google Vision, extracción de campos, QR fiscal (con la especificación de ARCA citada), S02 y S03 | 5 y 6 |
 | 6 (parte 2) | Hecho (sin PR todavía) | `feat/verifier-vision` | Adaptador de Google Vision (D47): texto, palabras con confianza y orientación; tiempo máximo y errores como `OcrUnavailableError`; `OCR_PROVIDER` elige falso o Vision; `tools/record_vision.py`; reglas del `.gitignore` para claves. Falta la extracción de campos | 5 |
+| 6 (extracción, parte 1) | Hecho (sin PR todavía) | `feat/verifier-extraction` | `extract_fields` sobre el texto de Vision (D50): CUIT del emisor, tipo (letra y código), punto de venta, número, fecha, CAE y su vencimiento, con la confianza de sus palabras. El pipeline la usa y `OcrReading.read_fields` desaparece. `tools/eval_extraction.py` y [`data/eval/extraccion.md`](../../data/eval/extraccion.md): con las fotos legibles, todos los campos bien en 28 de 30 sintéticas. Faltan los importes y la razón social (parte 2) | 6 |
 | 7 | Pendiente | `feat/verifier-duplicates-trip` | S07, S08 (el dHash ya se calcula, PR #28, D42), haversine, S09, S10, S11 y S12 | 7 (S12 no está en ningún prompt: viene del plan) |
 | 8 | Pendiente | `feat/verifier-eval` | `eval/run_eval.py` y las métricas de UC-09 | 9 |
 
 **Consecuencias del orden:**
 - En el paso 5 todavía no hay extracción real. Por eso la interfaz de OCR y el adaptador falso
   entran en ese paso, y las respuestas grabadas traen los campos ya extraídos. En el paso 6 la
-  extracción pasa a leer el texto real.
+  extracción pasa a leer el texto real (hecho en la parte 1 de la extracción, D50).
 - Hasta que llegue su paso, cada señal no implementada da `no_aplica` con el detalle "Señal todavía
   no implementada". Así el resultado trae siempre las 12 señales y cumple el contrato. Esa regla se
   borra en el paso 7.
@@ -57,10 +58,19 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
   como exige `campos.moneda` (D31).
 - **Paso 6:** ~~leer la orientación del texto que devuelve Google Vision~~ (hecho: `OcrText.orientation`,
   por mayoría de los bloques, D47). Falta usarla: el paso 4 no gira las fotos sacadas de costado.
-- **Paso 6, extracción:** el pipeline todavía toma `read_fields` de `OcrReading`. Con Vision llegan
-  vacíos, y con el falso, los de la grabación. La extracción tiene que leerlos de `OcrReading.text`.
-  Después hay que borrar `read_fields` de `OcrReading`, y los `campos` de las grabaciones pasan a ser
-  los valores esperados de los tests.
+- **Paso 6, extracción:** ~~el pipeline todavía toma `read_fields` de `OcrReading`~~ (hecho: los
+  campos salen de `OcrReading.text` con `extract_fields`, D50; los `campos` de las grabaciones son
+  los valores esperados de los tests).
+- **Paso 6, extracción (parte 2):** importes (total, neto, IVA, no gravado, exento, otros tributos)
+  y razón social, con una decisión que modifique D38. Hasta entonces el resultado los trae nulos y
+  S06 da `no_aplica`. Reportar en `data/eval/extraccion.md` con el mismo conjunto de prueba.
+- **Extracción en un ticket de prueba:** en `real-carrefour`, el punto de venta y el número salieron
+  mal en la medición final. Por la regla del conjunto de prueba no se miró por qué. Para corregirlo
+  sin perder una medición honesta, hacen falta tickets nuevos que se sumen a la prueba.
+- **Extracción y fotos movidas:** en las sintéticas movidas o borrosas, Vision lee mal los dígitos
+  (1 de 13 fotos con todos los campos bien). No es un problema de patrones: lo tienen que atajar S01
+  y S02 calibradas. Con estas grabaciones ya se puede usar la exactitud de campos como criterio de
+  legibilidad para calibrar S01 (ver el pendiente de los pasos 6 y 8).
 - **Paso 6/8:** comparar CLAHE contra la foto enderezada por exactitud de campos cuando exista la
   extracción (medición previa con 6 fotos: diferencia chica, a favor de la enderezada); si conviene,
   cambiar D39 con una decisión nueva.

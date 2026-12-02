@@ -70,15 +70,6 @@ def test_reading_keeps_the_raw_response_as_vision_json() -> None:
     assert reading.raw_response == recorded_response()
 
 
-def test_reading_leaves_the_fields_unread_until_extraction() -> None:
-    ocr = VisionOcr(RecordedClient(recorded_response()), TIMEOUT_SECONDS)
-
-    reading = ocr.read(ANY_IMAGE)
-
-    assert reading.read_fields.total.value is None
-    assert reading.read_fields.cuit.value is None
-
-
 def test_call_uses_the_configured_timeout_without_internal_retry() -> None:
     client = RecordedClient(recorded_response())
 

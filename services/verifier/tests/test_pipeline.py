@@ -79,6 +79,24 @@ def test_raw_ocr_response_goes_into_the_result(queue_request_document: dict[str,
     assert "COMERCIO SINTETICO SRL" in document["respuesta_ocr"]["fullTextAnnotation"]["text"]
 
 
+def test_fields_are_extracted_from_the_ocr_text(queue_request_document: dict[str, Any]) -> None:
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+
+    document = as_document(verify(request, receipt_photo_png(), CountingOcr()))
+
+    # factura-a-sintetica.json dice "CUIT: 30-11111111-8" y "CAE N°: 76432109876543".
+    assert document["campos"]["cuit"]["valor"] == "30111111118"
+    assert document["campos"]["cae"]["valor"] == "76432109876543"
+
+
+def test_amounts_are_not_extracted_yet(queue_request_document: dict[str, Any]) -> None:
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+
+    document = as_document(verify(request, receipt_photo_png(), CountingOcr()))
+
+    assert document["campos"]["total"] == {"valor": None, "confianza": None}
+
+
 def test_currency_without_qr_is_the_declared_one(queue_request_document: dict[str, Any]) -> None:
     queue_request_document["contexto"]["moneda_declarada"] = "USD"
     request = build_request(queue_request_document, PASSING_MINIMUM)
