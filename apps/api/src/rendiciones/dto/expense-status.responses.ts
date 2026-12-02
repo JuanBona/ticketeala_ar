@@ -22,6 +22,9 @@ export class SignalSummary {
   observedValue: string | null;
   penalty: number;
   detail: string | null;
+  /** RN15 (D44): Contaduría's review of a failed signal; null until reviewed. */
+  @ApiProperty({ enum: ['confirmada', 'descartada'], nullable: true })
+  review: 'confirmada' | 'descartada' | null;
 }
 
 /** UC-02 steps 8 and 9: score, decision and signals, with the parameter version used. */
@@ -32,6 +35,11 @@ export class VerificationSummary {
   @ApiProperty({ enum: DECISION_NAMES })
   decision: (typeof DECISION_NAMES)[number];
   signals: SignalSummary[];
+  /** UC-05 (D44): Contaduría's decision on an alert; null until resolved. */
+  @ApiProperty({ enum: ['aceptado', 'rechazado'], nullable: true })
+  reviewOutcome: 'aceptado' | 'rechazado' | null;
+  /** RN16: why Contaduría rejected the expense, for the employee to read. */
+  rejectionReason: string | null;
 }
 
 /** UC-02 step 9: the fields read from the receipt, shown preloaded. */

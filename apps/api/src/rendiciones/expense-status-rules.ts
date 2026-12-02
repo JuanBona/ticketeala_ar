@@ -1,7 +1,9 @@
 // Pure rules that turn a stored expense into what the employee sees of its verification (UC-02 steps 4 to 9).
 import {
   ExpenseVerificationStatus,
+  type ReviewOutcome,
   SignalResult,
+  type SignalReview,
   VerificationDecision,
 } from '../generated/prisma/enums.js';
 import type {
@@ -34,6 +36,16 @@ const DECISION_NAME_BY_DECISION: Record<
   VerificationDecision,
   (typeof DECISION_NAMES)[number]
 > = { ACCEPTED: 'aceptado', REVIEW: 'revision', ALERT: 'alerta' };
+
+const REVIEW_OUTCOME_NAME: Record<ReviewOutcome, 'aceptado' | 'rechazado'> = {
+  ACCEPTED: 'aceptado',
+  REJECTED: 'rechazado',
+};
+
+const SIGNAL_REVIEW_NAME: Record<SignalReview, 'confirmada' | 'descartada'> = {
+  CONFIRMED: 'confirmada',
+  DISMISSED: 'descartada',
+};
 
 export const SIGNAL_RESULT_NAME_BY_RESULT: Record<
   SignalResult,
@@ -94,6 +106,10 @@ export function toVerificationSummary(
     parameterVersion: verification.parameterVersion,
     score: verification.score,
     decision: DECISION_NAME_BY_DECISION[verification.decision],
+    reviewOutcome: verification.reviewOutcome
+      ? REVIEW_OUTCOME_NAME[verification.reviewOutcome]
+      : null,
+    rejectionReason: verification.rejectionReason,
     signals: verification.signals
       .map((signal) => ({
         code: signal.parameter.code,
@@ -101,6 +117,7 @@ export function toVerificationSummary(
         observedValue: signal.observedValue,
         penalty: signal.penalty,
         detail: signal.detail,
+        review: signal.review ? SIGNAL_REVIEW_NAME[signal.review] : null,
       }))
       .sort((first, second) => first.code.localeCompare(second.code)),
   };

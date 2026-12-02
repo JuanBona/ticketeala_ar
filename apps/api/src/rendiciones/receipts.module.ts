@@ -2,6 +2,7 @@
 import { Module } from '@nestjs/common';
 import { AdministrationModule } from '../administracion/administration.module.js';
 import { AlertDetailService } from './alert-detail.service.js';
+import { AlertResolutionService } from './alert-resolution.service.js';
 import { AlertTrayService } from './alert-tray.service.js';
 import { PoliciesModule } from '../politicas/policies.module.js';
 import { TravelRequestsModule } from '../solicitudes/travel-requests.module.js';
@@ -36,6 +37,7 @@ import { ReceiptsController } from './receipts.controller.js';
     VerifyResultConsumer,
     AlertTrayService,
     AlertDetailService,
+    AlertResolutionService,
   ],
 })
 export class ReceiptsModule {}

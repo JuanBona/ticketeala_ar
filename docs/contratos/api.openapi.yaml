@@ -527,6 +527,98 @@ paths:
         - ReceiptAlerts
       x-roles:
         - contaduria
+  /receipt-alerts/{expenseId}/acceptance:
+    post:
+      operationId: ReceiptAlertsController_accept
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptAlertRequest'
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertDetailResponse'
+        '404':
+          description: El gasto no está en alerta.
+        '409':
+          description: La alerta ya fue resuelta o la rendición está aprobada.
+        '422':
+          description: Falta revisar una señal en falla (RN15) o una corrección es inválida.
+      tags:
+        - ReceiptAlerts
+      x-roles:
+        - contaduria
+  /receipt-alerts/{expenseId}/rejection:
+    post:
+      operationId: ReceiptAlertsController_reject
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectAlertRequest'
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertDetailResponse'
+        '404':
+          description: El gasto no está en alerta.
+        '409':
+          description: La alerta ya fue resuelta o la rendición está aprobada.
+      tags:
+        - ReceiptAlerts
+      x-roles:
+        - contaduria
+  /receipt-alerts/{expenseId}/information-request:
+    post:
+      operationId: ReceiptAlertsController_requestInformation
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InformationRequest'
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertDetailResponse'
+        '404':
+          description: El gasto no está en alerta.
+        '409':
+          description: La alerta ya fue resuelta o la rendición está aprobada.
+      tags:
+        - ReceiptAlerts
+      x-roles:
+        - contaduria
 info:
   title: AMR Viajes API
   description: 'Contrato API ↔ web y móvil. Generado desde el código: no editar a mano.'
@@ -1165,6 +1257,13 @@ components:
             - falla
             - no_aplica
           type: string
+        review:
+          nullable: true
+          description: 'RN15 (D44): Contaduría''s review of a failed signal; null until reviewed.'
+          enum:
+            - confirmada
+            - descartada
+          type: string
         code:
           type: string
           description: S01 to S12.
@@ -1178,6 +1277,7 @@ components:
           nullable: true
       required:
         - result
+        - review
         - code
         - observedValue
         - penalty
@@ -1191,6 +1291,13 @@ components:
             - revision
             - alerta
           type: string
+        reviewOutcome:
+          nullable: true
+          description: 'UC-05 (D44): Contaduría''s decision on an alert; null until resolved.'
+          enum:
+            - aceptado
+            - rechazado
+          type: string
         parameterVersion:
           type: number
         score:
@@ -1200,11 +1307,17 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SignalSummary'
+        rejectionReason:
+          type: string
+          nullable: true
+          description: 'RN16: why Contaduría rejected the expense, for the employee to read.'
       required:
         - decision
+        - reviewOutcome
         - parameterVersion
         - score
         - signals
+        - rejectionReason
     ExpenseStatusResponse:
       type: object
       properties:
@@ -1411,5 +1524,68 @@ components:
         - verification
         - capture
         - similarExpense
+    SignalReviewItem:
+      type: object
+      properties:
+        code:
+          type: string
+        review:
+          type: string
+          enum:
+            - confirmada
+            - descartada
+      required:
+        - code
+        - review
+    CorrectionItem:
+      type: object
+      properties:
+        field:
+          type: string
+          enum:
+            - issuedOn
+            - amount
+            - receiptType
+            - pointOfSale
+            - receiptNumber
+            - cae
+        value:
+          type: string
+          maxLength: 100
+      required:
+        - field
+        - value
+    AcceptAlertRequest:
+      type: object
+      properties:
+        signalReviews:
+          maxItems: 12
+          type: array
+          items:
+            $ref: '#/components/schemas/SignalReviewItem'
+        corrections:
+          maxItems: 6
+          type: array
+          items:
+            $ref: '#/components/schemas/CorrectionItem'
+      required:
+        - signalReviews
+        - corrections
+    RejectAlertRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+      required:
+        - reason
+    InformationRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          maxLength: 500
+      required:
+        - message
 security:
   - bearer: []
