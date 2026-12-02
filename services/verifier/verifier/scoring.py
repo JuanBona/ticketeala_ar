@@ -1,4 +1,4 @@
-"""Penalización, puntaje y decisión del motor (punto 12.5, D20, D21, D37, D45)."""
+"""Penalización, puntaje y decisión del motor (punto 12.5, D20, D21, D37, D48)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -66,7 +66,7 @@ def decide(results: SignalResults, parameters: Parameters, attempt: int) -> Verd
 
 
 def require_review_without_key_fields(verdict: Verdict, read_fields: ReadFields) -> Verdict:
-    """D45: sin total, fecha o emisor identificado, la decisión es como mínimo revision (como D21).
+    """D48: sin total, fecha o emisor identificado, la decisión es como mínimo revision (como D21).
 
     El emisor está identificado con el CUIT o, en un comprobante del exterior, con su id fiscal.
     """
@@ -76,7 +76,7 @@ def require_review_without_key_fields(verdict: Verdict, read_fields: ReadFields)
 
 
 def has_key_fields(read_fields: ReadFields) -> bool:
-    """D45: se leyeron el total, la fecha y el CUIT o el id fiscal extranjero del emisor."""
+    """D48: se leyeron el total, la fecha y el CUIT o el id fiscal extranjero del emisor."""
     issuer_identified = (
         read_fields.cuit.value is not None or read_fields.foreign_tax_id.value is not None
     )
@@ -88,7 +88,7 @@ def has_key_fields(read_fields: ReadFields) -> bool:
 
 
 def _at_least_review(decision: Decision) -> Decision:
-    """D21 y D45: aceptado baja a revision; revision y alerta quedan como están."""
+    """D21 y D48: aceptado baja a revision; revision y alerta quedan como están."""
     return Decision.REVIEW if decision is Decision.ACCEPTED else decision
 
 

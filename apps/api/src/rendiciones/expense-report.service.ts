@@ -5,7 +5,7 @@ import { ExpenseReportStatus as Status } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 /** Status names of the documents and screens. */
-const STATUS_NAMES: Record<Status, string> = {
+export const STATUS_NAMES: Record<Status, string> = {
   [Status.DRAFT]: 'borrador',
   [Status.SUBMITTED]: 'presentada',
   [Status.APPROVED]: 'aprobada',

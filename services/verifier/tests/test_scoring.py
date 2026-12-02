@@ -1,4 +1,4 @@
-"""Penalización, puntaje y decisión del motor (punto 12.5, D20, D21, D37, D45)."""
+"""Penalización, puntaje y decisión del motor (punto 12.5, D20, D21, D37, D48)."""
 
 import json
 from typing import Any

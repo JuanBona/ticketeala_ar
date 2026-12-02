@@ -6,6 +6,7 @@ import { QuotesModule } from './cotizaciones/quotes.module.js';
 import { ReceiptsModule } from './rendiciones/receipts.module.js';
 import { ApprovalsModule } from './solicitudes/aprobacion/approvals.module.js';
 import { TravelRequestsModule } from './solicitudes/travel-requests.module.js';
+import { DashboardsModule } from './reportes/dashboards.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -17,6 +18,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     QuotesModule,
     ApprovalsModule,
     ReceiptsModule,
+    DashboardsModule,
   ],
 })
 export class AppModule {}

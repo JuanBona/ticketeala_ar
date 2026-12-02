@@ -11,6 +11,8 @@ CREATE TYPE origen_cotizacion     AS ENUM ('agencia', 'externa');               
 CREATE TYPE decision_verificacion AS ENUM ('aceptado', 'revision', 'alerta');              -- D05
 CREATE TYPE resultado_senal       AS ENUM ('ok', 'advertencia', 'falla', 'no_aplica');     -- D05
 CREATE TYPE estado_revision       AS ENUM ('sin_revision', 'pendiente', 'resuelta');       -- D05
+CREATE TYPE revision_senal        AS ENUM ('confirmada', 'descartada');                    -- D44 (RN15)
+CREATE TYPE resultado_revision    AS ENUM ('aceptado', 'rechazado');                       -- D44 (UC-05 6, 6a)
 CREATE TYPE origen_correccion     AS ENUM ('empleado', 'contaduria');                      -- D05
 CREATE TYPE estado_verificacion_gasto AS ENUM ('pendiente', 'verificado', 'imagen_rechazada', 'duplicado_rechazado', 'error'); -- D25
 CREATE TYPE unidad_tope           AS ENUM ('por_comprobante', 'por_noche', 'por_dia');    -- D26
@@ -186,7 +188,11 @@ CREATE TABLE rendicion (
   fecha_presentacion date,
   estado             estado_rendicion NOT NULL DEFAULT 'borrador',
   total              numeric(12,2) NOT NULL DEFAULT 0,  -- derivado, congelado al aprobar
-  observacion        varchar(500)
+  observacion        varchar(500),
+  legajo_aprobador   integer REFERENCES empleado(legajo),   -- D45
+  fecha_aprobacion   timestamptz,                            -- D45
+  CONSTRAINT ck_rendicion_aprobacion                         -- D45
+    CHECK (estado <> 'aprobada' OR (legajo_aprobador IS NOT NULL AND fecha_aprobacion IS NOT NULL))
 );
 
 CREATE TABLE gasto (
@@ -213,6 +219,7 @@ CREATE TABLE gasto (
   dhash                char(16),                                -- D06 (S08, 64 bits en hex)
   estado_verificacion  estado_verificacion_gasto NOT NULL DEFAULT 'pendiente', -- D25
   intentos_imagen      smallint NOT NULL DEFAULT 0,             -- D25 (N de D21)
+  job_verificacion     uuid,                                    -- D23: trabajo cuyo resultado se espera; otro job_id se descarta
   activo               boolean NOT NULL DEFAULT true            -- baja lógica (RN28); false en duplicado_rechazado (D25)
 );
 -- S07: misma clave fiscal no rendida dos veces
@@ -259,7 +266,13 @@ CREATE TABLE verificacion_comprobante (
   decision          decision_verificacion NOT NULL,
   estado_revision   estado_revision NOT NULL DEFAULT 'sin_revision',
   respuesta_ocr     jsonb,                     -- respuesta cruda del proveedor (trazabilidad)
-  datos_qr          jsonb
+  datos_qr          jsonb,
+  id_gasto_similar  integer REFERENCES gasto(id),  -- D43: gasto con la imagen más parecida si S08 da falla
+  resultado_revision resultado_revision,          -- D44: decisión de Contaduría (UC-05)
+  motivo_rechazo    varchar(500),                 -- D44 (RN16)
+  legajo_revisor    integer REFERENCES empleado(legajo),  -- D44
+  fecha_revision    timestamptz,                  -- D44
+  CHECK (resultado_revision IS DISTINCT FROM 'rechazado' OR motivo_rechazo IS NOT NULL)  -- RN16
 );
 
 CREATE TABLE senal_verificacion (
@@ -269,7 +282,8 @@ CREATE TABLE senal_verificacion (
   resultado       resultado_senal NOT NULL,
   valor_observado varchar(100),
   penalizacion    smallint NOT NULL DEFAULT 0,
-  detalle         varchar(255)
+  detalle         varchar(255),
+  revision        revision_senal               -- D44 (RN15): nula hasta que Contaduría revisa una señal en falla
 );
 
 CREATE TABLE correccion_comprobante (

@@ -22,6 +22,7 @@ from verifier.contract import (
 )
 from verifier.fiscal.qr import FiscalQr, read_fiscal_qr
 from verifier.image.base import Image
+from verifier.image.dhash import compute_dhash, hash_region
 from verifier.image.paper import PaperRegion, find_paper
 from verifier.image.preprocess import enhance_contrast, straighten_receipt
 from verifier.image.quality import QualityMeasurement, measure_quality
@@ -49,10 +50,12 @@ class ImageCheck:
 
 @dataclass(frozen=True)
 class ReceiptReading:
-    """Lo que se leyó del comprobante: la respuesta del OCR y el QR fiscal, si hay uno de ARCA."""
+    """Lo que sale del comprobante: la respuesta del OCR, el QR fiscal si hay uno de ARCA y el
+    dHash (12.5, D42)."""
 
     ocr: OcrReading
     fiscal_qr: FiscalQr | None
+    dhash: str
 
 
 def verify(request: Request, image_bytes: bytes, ocr: OcrProvider) -> Result:
@@ -69,11 +72,7 @@ def verify(request: Request, image_bytes: bytes, ocr: OcrProvider) -> Result:
         return _rejected_image(request, ImageCheck(measurement, s01))
     if s01.result is SignalResult.FAIL:
         s01 = processed_anyway(s01)
-    ocr_image = prepare_ocr_image(image, paper)
-    # El QR se lee antes del OCR: con el OCR caído y el QR legible se sigue con sus datos (D30).
-    fiscal_qr = read_fiscal_qr([ocr_image, image])
-    reading = ReceiptReading(ocr.read(ocr_image), fiscal_qr)
-    return _verified(request, ImageCheck(measurement, s01), reading)
+    return _verified(request, ImageCheck(measurement, s01), _read_receipt(image, paper, ocr))
 
 
 def decode_image(image_bytes: bytes) -> Image:
@@ -89,12 +88,17 @@ def decode_image(image_bytes: bytes) -> Image:
     return image
 
 
-def prepare_ocr_image(image: Image, paper: PaperRegion | None) -> Image:
-    """12.5, etapa 1: enderezar si el cuadrilátero es confiable y CLAHE, solo para el OCR (D39).
+def _read_receipt(image: Image, paper: PaperRegion | None, ocr: OcrProvider) -> ReceiptReading:
+    """12.5: se endereza una vez; el dHash antes de CLAHE (D42) y CLAHE solo para el OCR (D39).
 
-    El QR fiscal se busca primero en esta imagen y, si no está, en la foto original.
+    El QR fiscal se busca primero en la imagen del OCR y, si no está, en la foto original.
     """
-    return enhance_contrast(straighten_receipt(image, paper).image)
+    straightened = straighten_receipt(image, paper)
+    dhash = compute_dhash(hash_region(image, paper, straightened))
+    ocr_image = enhance_contrast(straightened.image)
+    # El QR se lee antes del OCR: con el OCR caído y el QR legible se sigue con sus datos (D30).
+    fiscal_qr = read_fiscal_qr([ocr_image, image])
+    return ReceiptReading(ocr.read(ocr_image), fiscal_qr, dhash)
 
 
 def _rejected_image(request: Request, image_check: ImageCheck) -> RejectedImageResult:
@@ -113,7 +117,7 @@ def _verified(
     request: Request, image_check: ImageCheck, reading: ReceiptReading
 ) -> VerifiedResult:
     """D20: las 12 señales, puntaje y decisión; mínimo revision con la foto forzada (D21) o sin
-    campos clave (D45)."""
+    campos clave (D48)."""
     fiscal_qr = reading.fiscal_qr
     read_fields = _with_receipt_currency(reading.ocr.read_fields, fiscal_qr, request.context)
     signal_input = SignalInput(read_fields=read_fields, qr=fiscal_qr, context=request.context)
@@ -133,6 +137,7 @@ def _verified(
         status=VerificationStatus.VERIFIED.value,
         parameters_version=request.parameters.version,
         image_quality=_image_quality(image_check.measurement, forced=verdict.image_forced),
+        dhash=reading.dhash,
         read_fields=read_fields,
         qr=None if fiscal_qr is None else fiscal_qr.arca_json,
         signals=_signals(outcomes, request.parameters),

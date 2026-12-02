@@ -151,6 +151,21 @@ paths:
         - SecondFactor
       x-roles:
         - administrador
+  /destinations:
+    get:
+      operationId: DestinationsController_list
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DestinationSummary'
+      tags:
+        - Destinations
   /travel-requests:
     post:
       operationId: TravelRequestsController_create
@@ -208,21 +223,6 @@ paths:
         - TravelRequests
       x-roles:
         - empleado
-  /destinations:
-    get:
-      operationId: DestinationsController_list
-      parameters: []
-      responses:
-        '200':
-          description: ''
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/DestinationSummary'
-      tags:
-        - Destinations
   /travel-requests/{travelRequestId}/quotes:
     post:
       operationId: QuotesController_add
@@ -432,6 +432,348 @@ paths:
         - Receipts
       x-roles:
         - empleado
+  /expenses/{expenseId}:
+    get:
+      operationId: ReceiptsController_findStatus
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseStatusResponse'
+        '403':
+          description: El gasto no es del empleado.
+        '404':
+          description: El gasto no existe.
+      tags:
+        - Receipts
+      x-roles:
+        - empleado
+  /expenses/{expenseId}/image:
+    post:
+      operationId: ReceiptsController_replaceImage
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptUploadResponse'
+        '403':
+          description: El gasto no es del empleado.
+        '404':
+          description: El gasto no existe.
+        '409':
+          description: La foto del gasto no fue rechazada, o la rendición ya no admite comprobantes.
+        '413':
+          description: La foto pesa más de 10 MB.
+        '415':
+          description: El archivo no es una foto JPEG o PNG.
+        '502':
+          description: 'No se pudo encolar la verificación: el gasto queda pendiente para reintentar.'
+      tags:
+        - Receipts
+      x-roles:
+        - empleado
+  /receipt-alerts:
+    get:
+      operationId: ReceiptAlertsController_listPending
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertTrayItem'
+      tags:
+        - ReceiptAlerts
+      x-roles:
+        - contaduria
+  /receipt-alerts/{expenseId}:
+    get:
+      operationId: ReceiptAlertsController_findDetail
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertDetailResponse'
+        '404':
+          description: El gasto no existe o el motor no lo derivó a alerta.
+      tags:
+        - ReceiptAlerts
+      x-roles:
+        - contaduria
+  /receipt-alerts/{expenseId}/acceptance:
+    post:
+      operationId: ReceiptAlertsController_accept
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptAlertRequest'
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertDetailResponse'
+        '404':
+          description: El gasto no está en alerta.
+        '409':
+          description: La alerta ya fue resuelta o la rendición está aprobada.
+        '422':
+          description: Falta revisar una señal en falla (RN15) o una corrección es inválida.
+      tags:
+        - ReceiptAlerts
+      x-roles:
+        - contaduria
+  /receipt-alerts/{expenseId}/rejection:
+    post:
+      operationId: ReceiptAlertsController_reject
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectAlertRequest'
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertDetailResponse'
+        '404':
+          description: El gasto no está en alerta.
+        '409':
+          description: La alerta ya fue resuelta o la rendición está aprobada.
+      tags:
+        - ReceiptAlerts
+      x-roles:
+        - contaduria
+  /receipt-alerts/{expenseId}/information-request:
+    post:
+      operationId: ReceiptAlertsController_requestInformation
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InformationRequest'
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertDetailResponse'
+        '404':
+          description: El gasto no está en alerta.
+        '409':
+          description: La alerta ya fue resuelta o la rendición está aprobada.
+      tags:
+        - ReceiptAlerts
+      x-roles:
+        - contaduria
+  /expense-reports/submitted:
+    get:
+      operationId: ExpenseReportsController_listSubmitted
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SubmittedReportItem'
+      tags:
+        - ExpenseReports
+      x-roles:
+        - contaduria
+  /expense-reports/{expenseReportId}:
+    get:
+      operationId: ExpenseReportsController_findSummary
+      parameters:
+        - name: expenseReportId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseReportSummary'
+        '403':
+          description: La rendición no es del empleado.
+        '404':
+          description: La rendición no existe.
+      tags:
+        - ExpenseReports
+      x-roles:
+        - empleado
+        - contaduria
+  /expense-reports/{expenseReportId}/submission:
+    post:
+      operationId: ExpenseReportsController_submit
+      parameters:
+        - name: expenseReportId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseReportSummary'
+        '403':
+          description: La rendición no es del empleado.
+        '404':
+          description: La rendición no existe.
+        '409':
+          description: La rendición no está en borrador ni observada.
+        '422':
+          description: Solicitud no aprobada, sin gastos, gastos verificándose o en revisión (4a).
+      tags:
+        - ExpenseReports
+      x-roles:
+        - empleado
+  /expense-reports/{expenseReportId}/observation:
+    post:
+      operationId: ExpenseReportsController_observe
+      parameters:
+        - name: expenseReportId
+          required: true
+          in: path
+          schema:
+            type: number
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ObserveReportRequest'
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseReportSummary'
+        '404':
+          description: La rendición no existe.
+        '409':
+          description: La rendición no está presentada.
+      tags:
+        - ExpenseReports
+      x-roles:
+        - contaduria
+  /expense-reports/{expenseReportId}/approval:
+    post:
+      operationId: ExpenseReportsController_approve
+      parameters:
+        - name: expenseReportId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseReportSummary'
+        '404':
+          description: La rendición no existe.
+        '409':
+          description: La rendición no está presentada.
+        '422':
+          description: Tiene alertas pendientes (RN13, 8a).
+      tags:
+        - ExpenseReports
+      x-roles:
+        - contaduria
+  /dashboards/main:
+    get:
+      operationId: DashboardsController_findMain
+      parameters:
+        - name: expenseType
+          required: false
+          in: query
+          schema:
+            type: string
+            enum:
+              - alojamiento
+              - transporte
+              - comida
+              - otros
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MainDashboard'
+        '403':
+          description: No es jefe de área, o pidió un área que no está a su cargo (RN23).
+      tags:
+        - Dashboards
+      x-roles:
+        - gerencia
+        - contaduria
+        - aprobador
 info:
   title: AMR Viajes API
   description: 'Contrato API ↔ web y móvil. Generado desde el código: no editar a mano.'
@@ -522,12 +864,19 @@ components:
               - auditor
         employeeNumber:
           type: number
+        fullName:
+          type: string
+        areaName:
+          type: string
+          description: Name of the employee's area (D15).
         secondFactorVerified:
           type: boolean
           description: 'RN30: true when this session passed the TOTP code.'
       required:
         - roles
         - employeeNumber
+        - fullName
+        - areaName
         - secondFactorVerified
     StartEnrollmentRequest:
       type: object
@@ -615,6 +964,19 @@ components:
       required:
         - enrollmentCode
         - expiresAt
+    DestinationSummary:
+      type: object
+      properties:
+        id:
+          type: number
+        city:
+          type: string
+        country:
+          type: string
+      required:
+        - id
+        - city
+        - country
     CreateTravelRequestRequest:
       type: object
       properties:
@@ -639,19 +1001,6 @@ components:
         - startDate
         - endDate
         - reason
-    DestinationSummary:
-      type: object
-      properties:
-        id:
-          type: number
-        city:
-          type: string
-        country:
-          type: string
-      required:
-        - id
-        - city
-        - country
     PolicySnapshot:
       type: object
       properties:
@@ -855,6 +1204,20 @@ components:
           maxLength: 500
       required:
         - quoteId
+    EmployeeCard:
+      type: object
+      properties:
+        employeeNumber:
+          type: number
+        fullName:
+          type: string
+        areaName:
+          type: string
+          description: Name of the area the employee belongs to (D15).
+      required:
+        - employeeNumber
+        - fullName
+        - areaName
     ApprovalView:
       type: object
       properties:
@@ -908,6 +1271,10 @@ components:
         estimatedAllowance:
           type: string
           description: 'D03, D11: daily allowance × nights, as text with 2 decimals.'
+        requester:
+          description: 'Who asks for the trip: the approver needs to know whose request they decide on.'
+          allOf:
+            - $ref: '#/components/schemas/EmployeeCard'
         selectedQuote:
           nullable: true
           type: object
@@ -928,6 +1295,7 @@ components:
         - rejectionReason
         - policy
         - estimatedAllowance
+        - requester
         - selectedQuote
     RejectRequest:
       type: object
@@ -991,11 +1359,513 @@ components:
           type: number
         imageAttempts:
           type: number
-          description: 'D25: photos already rejected for this expense (N of D21).'
+          description: 'D21, D25: photos the engine already processed for this expense (an engine error does not count).'
       required:
         - verificationStatus
         - expenseId
         - expenseReportId
         - imageAttempts
+    ReadReceiptFields:
+      type: object
+      properties:
+        issuedOn:
+          type: string
+          description: YYYY-MM-DD.
+        amount:
+          type: string
+          description: Text with 2 decimals.
+        currency:
+          type: string
+          description: ISO 4217.
+        supplierCuit:
+          type: string
+          nullable: true
+        receiptType:
+          type: string
+          nullable: true
+          description: Official ARCA code (D32).
+        pointOfSale:
+          type: number
+          nullable: true
+        receiptNumber:
+          type: string
+          nullable: true
+        cae:
+          type: string
+          nullable: true
+      required:
+        - issuedOn
+        - amount
+        - currency
+        - supplierCuit
+        - receiptType
+        - pointOfSale
+        - receiptNumber
+        - cae
+    SignalSummary:
+      type: object
+      properties:
+        result:
+          enum:
+            - ok
+            - advertencia
+            - falla
+            - no_aplica
+          type: string
+        review:
+          nullable: true
+          description: 'RN15 (D44): Contaduría''s review of a failed signal; null until reviewed.'
+          enum:
+            - confirmada
+            - descartada
+          type: string
+        code:
+          type: string
+          description: S01 to S12.
+        observedValue:
+          type: string
+          nullable: true
+        penalty:
+          type: number
+        detail:
+          type: string
+          nullable: true
+      required:
+        - result
+        - review
+        - code
+        - observedValue
+        - penalty
+        - detail
+    VerificationSummary:
+      type: object
+      properties:
+        decision:
+          enum:
+            - aceptado
+            - revision
+            - alerta
+          type: string
+        reviewOutcome:
+          nullable: true
+          description: 'UC-05 (D44): Contaduría''s decision on an alert; null until resolved.'
+          enum:
+            - aceptado
+            - rechazado
+          type: string
+        parameterVersion:
+          type: number
+        score:
+          type: number
+          description: 0 to 100.
+        signals:
+          type: array
+          items:
+            $ref: '#/components/schemas/SignalSummary'
+        rejectionReason:
+          type: string
+          nullable: true
+          description: 'RN16: why Contaduría rejected the expense, for the employee to read.'
+      required:
+        - decision
+        - reviewOutcome
+        - parameterVersion
+        - score
+        - signals
+        - rejectionReason
+    ExpenseStatusResponse:
+      type: object
+      properties:
+        verificationStatus:
+          enum:
+            - pendiente
+            - verificado
+            - imagen_rechazada
+            - duplicado_rechazado
+            - error
+          type: string
+        expenseId:
+          type: number
+        expenseReportId:
+          type: number
+        imageAttempts:
+          type: number
+          description: 'D21, D25: photos the engine already processed for this expense (an engine error does not count).'
+        imageUrl:
+          type: string
+          nullable: true
+          description: Signed link to the photo, valid for a few minutes; null if the expense has no photo.
+        rejectionMessage:
+          type: string
+          nullable: true
+          description: 'UC-02 4a: what to do when the photo was rejected; null otherwise.'
+        fields:
+          nullable: true
+          description: Only when verificado (D25).
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/ReadReceiptFields'
+        verification:
+          nullable: true
+          description: Only when verificado (D25).
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/VerificationSummary'
+      required:
+        - verificationStatus
+        - expenseId
+        - expenseReportId
+        - imageAttempts
+        - imageUrl
+        - rejectionMessage
+        - fields
+        - verification
+    FailedSignal:
+      type: object
+      properties:
+        result:
+          enum:
+            - ok
+            - advertencia
+            - falla
+            - no_aplica
+          type: string
+        code:
+          type: string
+          description: S01 to S12.
+        detail:
+          type: string
+          nullable: true
+      required:
+        - result
+        - code
+        - detail
+    AlertTrayItem:
+      type: object
+      properties:
+        expenseId:
+          type: number
+        travelRequestId:
+          type: number
+        employeeNumber:
+          type: number
+        employeeName:
+          type: string
+        destination:
+          type: string
+          description: City and country of the trip.
+        amount:
+          type: string
+          description: Text with 2 decimals.
+        currency:
+          type: string
+          description: ISO 4217.
+        score:
+          type: number
+          description: 0 to 100.
+        verifiedAt:
+          type: string
+          description: When the engine decided the alert (ISO 8601); the tray's age.
+        failedSignals:
+          type: array
+          items:
+            $ref: '#/components/schemas/FailedSignal'
+      required:
+        - expenseId
+        - travelRequestId
+        - employeeNumber
+        - employeeName
+        - destination
+        - amount
+        - currency
+        - score
+        - verifiedAt
+        - failedSignals
+    CaptureLocation:
+      type: object
+      properties:
+        latitude:
+          type: string
+          description: Decimal degrees, as text to keep every digit.
+        longitude:
+          type: string
+        capturedAt:
+          type: string
+          nullable: true
+          description: ISO 8601; null if the phone did not send it.
+      required:
+        - latitude
+        - longitude
+        - capturedAt
+    SimilarExpense:
+      type: object
+      properties:
+        expenseId:
+          type: number
+        imageUrl:
+          type: string
+          nullable: true
+          description: Signed link to its photo, valid for a few minutes; null if it has no photo.
+        issuedOn:
+          type: string
+          description: YYYY-MM-DD.
+        amount:
+          type: string
+          description: Text with 2 decimals.
+        currency:
+          type: string
+          description: ISO 4217.
+      required:
+        - expenseId
+        - imageUrl
+        - issuedOn
+        - amount
+        - currency
+    AlertDetailResponse:
+      type: object
+      properties:
+        reviewStatus:
+          enum:
+            - sin_revision
+            - pendiente
+            - resuelta
+          type: string
+        qr:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: Fiscal QR as ARCA defines it; null without QR.
+        expenseId:
+          type: number
+        travelRequestId:
+          type: number
+        employeeNumber:
+          type: number
+        employeeName:
+          type: string
+        destination:
+          type: string
+          description: City and country of the trip.
+        imageUrl:
+          type: string
+          nullable: true
+          description: 'Signed link to the photo, valid for a few minutes (RNF08: shown, not downloaded); null without photo.'
+        fields:
+          $ref: '#/components/schemas/ReadReceiptFields'
+        verification:
+          $ref: '#/components/schemas/VerificationSummary'
+        capture:
+          nullable: true
+          description: Null without the employee's consent (Ley 25.326).
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/CaptureLocation'
+        similarExpense:
+          nullable: true
+          description: Null unless S08 failed and the engine named the original (D43).
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/SimilarExpense'
+      required:
+        - reviewStatus
+        - qr
+        - expenseId
+        - travelRequestId
+        - employeeNumber
+        - employeeName
+        - destination
+        - imageUrl
+        - fields
+        - verification
+        - capture
+        - similarExpense
+    SignalReviewItem:
+      type: object
+      properties:
+        code:
+          type: string
+        review:
+          type: string
+          enum:
+            - confirmada
+            - descartada
+      required:
+        - code
+        - review
+    CorrectionItem:
+      type: object
+      properties:
+        field:
+          type: string
+          enum:
+            - issuedOn
+            - amount
+            - receiptType
+            - pointOfSale
+            - receiptNumber
+            - cae
+        value:
+          type: string
+          maxLength: 100
+      required:
+        - field
+        - value
+    AcceptAlertRequest:
+      type: object
+      properties:
+        signalReviews:
+          maxItems: 12
+          type: array
+          items:
+            $ref: '#/components/schemas/SignalReviewItem'
+        corrections:
+          maxItems: 6
+          type: array
+          items:
+            $ref: '#/components/schemas/CorrectionItem'
+      required:
+        - signalReviews
+        - corrections
+    RejectAlertRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+      required:
+        - reason
+    InformationRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          maxLength: 500
+      required:
+        - message
+    SubmittedReportItem:
+      type: object
+      properties: {}
+    ReportExpenseItem:
+      type: object
+      properties:
+        expenseType:
+          nullable: true
+          enum:
+            - alojamiento
+            - transporte
+            - comida
+            - otros
+          type: string
+        verificationStatus:
+          enum:
+            - pendiente
+            - verificado
+            - imagen_rechazada
+            - duplicado_rechazado
+            - error
+          type: string
+        issuedOn:
+          type: string
+          nullable: true
+          description: Receipt date (YYYY-MM-DD); null until the engine reads it.
+        amount:
+          type: string
+          nullable: true
+          description: Text with 2 decimals; null until the engine reads it.
+        decision:
+          nullable: true
+          enum:
+            - aceptado
+            - revision
+            - alerta
+          type: string
+        reviewOutcome:
+          nullable: true
+          description: Contaduría's resolution of an alert (UC-05); null if not reviewed.
+          enum:
+            - aceptado
+            - rechazado
+          type: string
+        expenseId:
+          type: number
+        currency:
+          type: string
+          description: ISO 4217.
+        countsInTotal:
+          type: boolean
+          description: 'D44: whether it adds to the total.'
+      required:
+        - expenseType
+        - verificationStatus
+        - issuedOn
+        - amount
+        - decision
+        - reviewOutcome
+        - expenseId
+        - currency
+        - countsInTotal
+    ExpenseReportSummary:
+      type: object
+      properties:
+        status:
+          enum:
+            - borrador
+            - presentada
+            - aprobada
+            - observada
+          type: string
+        submittedOn:
+          type: string
+          nullable: true
+          description: YYYY-MM-DD; null until submitted.
+        remark:
+          type: string
+          nullable: true
+          description: Contaduría's last remark (UC-04 7a, UC-05 6b).
+        expenseReportId:
+          type: number
+        travelRequestId:
+          type: number
+        employeeNumber:
+          type: number
+        total:
+          type: string
+          description: 'Pesos, 2 decimals. RN12: recalculated until approved, frozen afterwards.'
+        advancedAmount:
+          type: string
+          description: Advance received, pesos, 2 decimals.
+        estimatedBalance:
+          type: string
+          description: 'Advance minus total: positive, the employee returns it; negative, the Mutual owes it.'
+        expenses:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportExpenseItem'
+      required:
+        - status
+        - submittedOn
+        - remark
+        - expenseReportId
+        - travelRequestId
+        - employeeNumber
+        - total
+        - advancedAmount
+        - estimatedBalance
+        - expenses
+    ObserveReportRequest:
+      type: object
+      properties: {}
+    MainDashboard:
+      type: object
+      properties:
+        spendVariationPercent:
+          type: number
+          nullable: true
+        averageReportDays:
+          type: number
+          nullable: true
+      required:
+        - spendVariationPercent
+        - averageReportDays
 security:
   - bearer: []

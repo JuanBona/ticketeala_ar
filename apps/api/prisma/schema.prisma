@@ -80,6 +80,20 @@ enum CorrectionOrigin {
   @@map("origen_correccion")
 }
 
+enum SignalReview {
+  CONFIRMED @map("confirmada") // D44 (RN15)
+  DISMISSED @map("descartada")
+
+  @@map("revision_senal")
+}
+
+enum ReviewOutcome {
+  ACCEPTED @map("aceptado") // D44 (UC-05 6, 6a)
+  REJECTED @map("rechazado")
+
+  @@map("resultado_revision")
+}
+
 enum ExpenseVerificationStatus {
   PENDING            @map("pendiente") // D25
   VERIFIED           @map("verificado")
@@ -141,20 +155,22 @@ model Employee {
   supervisor Employee?        @relation("Supervisor", fields: [supervisorEmployeeNumber], references: [employeeNumber], onDelete: NoAction, onUpdate: NoAction)
   substitute Employee?        @relation("Substitute", fields: [substituteEmployeeNumber], references: [employeeNumber], onDelete: NoAction, onUpdate: NoAction)
 
-  managedAreas              Area[]              @relation("AreaManager")
-  supervisedEmployees       Employee[]          @relation("Supervisor")
-  substitutedEmployees      Employee[]          @relation("Substitute")
+  managedAreas              Area[]                @relation("AreaManager")
+  supervisedEmployees       Employee[]            @relation("Supervisor")
+  substitutedEmployees      Employee[]            @relation("Substitute")
   roles                     EmployeeRole[]
   auditLogs                 AuditLog[]
   refreshSessions           RefreshSession[]
-  secondFactorCodes         SecondFactorCode[]  @relation("SecondFactorCodeOwner")
-  issuedSecondFactorCodes   SecondFactorCode[]  @relation("SecondFactorCodeIssuer")
+  secondFactorCodes         SecondFactorCode[]    @relation("SecondFactorCodeOwner")
+  issuedSecondFactorCodes   SecondFactorCode[]    @relation("SecondFactorCodeIssuer")
   authoredPolicies          ExpensePolicy[]
-  travelRequests            TravelRequest[]     @relation("Requester")
-  travelRequestsToApprove   TravelRequest[]     @relation("Approver")
+  travelRequests            TravelRequest[]       @relation("Requester")
+  travelRequestsToApprove   TravelRequest[]       @relation("Approver")
   loadedQuotes              Quote[]
   approvedParameterVersions ParameterVersion[]
+  approvedExpenseReports    ExpenseReport[]       @relation("ExpenseReportApprover")
   receiptCorrections        ReceiptCorrection[]
+  reviewedVerifications     ReceiptVerification[] @relation("VerificationReviewer")
 
   @@map("empleado")
 }
@@ -363,14 +379,17 @@ model TravelAllowance {
 // ===== Expense reports and expenses =====
 
 model ExpenseReport {
-  id              Int                 @id @default(autoincrement())
-  travelRequestId Int                 @unique @map("id_solicitud")
-  submittedOn     DateTime?           @map("fecha_presentacion") @db.Date
-  status          ExpenseReportStatus @default(DRAFT) @map("estado")
-  total           Decimal             @default(0) @db.Decimal(12, 2) // frozen at approval
-  remark          String?             @map("observacion") @db.VarChar(500)
+  id                     Int                 @id @default(autoincrement())
+  travelRequestId        Int                 @unique @map("id_solicitud")
+  submittedOn            DateTime?           @map("fecha_presentacion") @db.Date
+  status                 ExpenseReportStatus @default(DRAFT) @map("estado")
+  total                  Decimal             @default(0) @db.Decimal(12, 2) // frozen at approval
+  remark                 String?             @map("observacion") @db.VarChar(500)
+  approverEmployeeNumber Int?                @map("legajo_aprobador") // D45: Contaduría user who approved
+  approvedAt             DateTime?           @map("fecha_aprobacion") @db.Timestamptz // D45
 
   travelRequest TravelRequest @relation(fields: [travelRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  approver      Employee?     @relation("ExpenseReportApprover", fields: [approverEmployeeNumber], references: [employeeNumber], onDelete: NoAction, onUpdate: NoAction)
   expenses      Expense[]
 
   @@map("rendicion")
@@ -400,12 +419,14 @@ model Expense {
   dhash              String?                   @db.Char(16) // D06 (S08)
   verificationStatus ExpenseVerificationStatus @default(PENDING) @map("estado_verificacion") // D25
   imageAttempts      Int                       @default(0) @map("intentos_imagen") @db.SmallInt // D25 (N of D21)
+  verificationJobId  String?                   @map("job_verificacion") @db.Uuid // D23: job whose result is awaited; a result with another job_id is stale
   active             Boolean                   @default(true) @map("activo") // RN28; false when DUPLICATE_REJECTED (D25)
 
-  expenseReport ExpenseReport        @relation(fields: [expenseReportId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  supplier      Supplier?            @relation(fields: [supplierCuit], references: [cuit], onDelete: NoAction, onUpdate: NoAction)
+  expenseReport ExpenseReport         @relation(fields: [expenseReportId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplier      Supplier?             @relation(fields: [supplierCuit], references: [cuit], onDelete: NoAction, onUpdate: NoAction)
   verification  ReceiptVerification?
   corrections   ReceiptCorrection[]
+  similarIn     ReceiptVerification[] @relation("SimilarExpense")
 
   @@map("gasto")
 }
@@ -450,32 +471,40 @@ model SignalParameter {
 }
 
 model ReceiptVerification {
-  id               Int                  @id @default(autoincrement())
-  expenseId        Int                  @unique @map("id_gasto")
-  parameterVersion Int                  @map("version_parametros")
-  verifiedAt       DateTime             @default(now()) @map("fecha") @db.Timestamptz
-  imageQuality     Decimal              @map("calidad_imagen") @db.Decimal(8, 2) // Crete sharpness, 0 to 100 (D40)
-  score            Int                  @map("puntaje") @db.SmallInt
-  decision         VerificationDecision
-  reviewStatus     ReviewStatus         @default(NOT_REQUIRED) @map("estado_revision")
-  ocrResponse      Json?                @map("respuesta_ocr")
-  qrData           Json?                @map("datos_qr")
+  id                     Int                  @id @default(autoincrement())
+  expenseId              Int                  @unique @map("id_gasto")
+  parameterVersion       Int                  @map("version_parametros")
+  verifiedAt             DateTime             @default(now()) @map("fecha") @db.Timestamptz
+  imageQuality           Decimal              @map("calidad_imagen") @db.Decimal(8, 2) // Crete sharpness, 0 to 100 (D40)
+  score                  Int                  @map("puntaje") @db.SmallInt
+  decision               VerificationDecision
+  reviewStatus           ReviewStatus         @default(NOT_REQUIRED) @map("estado_revision")
+  ocrResponse            Json?                @map("respuesta_ocr")
+  qrData                 Json?                @map("datos_qr")
+  similarExpenseId       Int?                 @map("id_gasto_similar") // D43: expense with the closest image when S08 fails
+  reviewOutcome          ReviewOutcome?       @map("resultado_revision") // D44: Contaduría's decision (UC-05 6, 6a)
+  rejectionReason        String?              @map("motivo_rechazo") @db.VarChar(500) // D44 (RN16)
+  reviewerEmployeeNumber Int?                 @map("legajo_revisor") // D44
+  reviewedAt             DateTime?            @map("fecha_revision") @db.Timestamptz // D44
 
-  expense    Expense              @relation(fields: [expenseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  parameters ParameterVersion     @relation(fields: [parameterVersion], references: [number], onDelete: NoAction, onUpdate: NoAction)
-  signals    VerificationSignal[]
+  expense        Expense              @relation(fields: [expenseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  similarExpense Expense?             @relation("SimilarExpense", fields: [similarExpenseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reviewer       Employee?            @relation("VerificationReviewer", fields: [reviewerEmployeeNumber], references: [employeeNumber], onDelete: NoAction, onUpdate: NoAction)
+  parameters     ParameterVersion     @relation(fields: [parameterVersion], references: [number], onDelete: NoAction, onUpdate: NoAction)
+  signals        VerificationSignal[]
 
   @@map("verificacion_comprobante")
 }
 
 model VerificationSignal {
-  id             Int          @id @default(autoincrement())
-  verificationId Int          @map("id_verificacion")
-  parameterId    Int          @map("id_parametro")
-  result         SignalResult @map("resultado")
-  observedValue  String?      @map("valor_observado") @db.VarChar(100)
-  penalty        Int          @default(0) @map("penalizacion") @db.SmallInt
-  detail         String?      @map("detalle") @db.VarChar(255)
+  id             Int           @id @default(autoincrement())
+  verificationId Int           @map("id_verificacion")
+  parameterId    Int           @map("id_parametro")
+  result         SignalResult  @map("resultado")
+  observedValue  String?       @map("valor_observado") @db.VarChar(100)
+  penalty        Int           @default(0) @map("penalizacion") @db.SmallInt
+  detail         String?       @map("detalle") @db.VarChar(255)
+  review         SignalReview? @map("revision") // D44 (RN15): null until Contaduría reviews a failed signal
 
   verification ReceiptVerification @relation(fields: [verificationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   parameter    SignalParameter     @relation(fields: [parameterId], references: [id], onDelete: NoAction, onUpdate: NoAction)

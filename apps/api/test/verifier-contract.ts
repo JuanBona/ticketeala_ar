@@ -17,8 +17,17 @@ const SCHEMA_ID = 'urn:amr-viajes:contratos:verifier';
 
 /** Returns what is wrong with a verification request, or an empty list if it follows the contract. */
 export function requestContractErrors(request: unknown): string[] {
-  const validate = ajv.getSchema(`${SCHEMA_ID}#/$defs/Pedido`)!;
-  if (validate(request)) {
+  return contractErrors('Pedido', request);
+}
+
+/** Returns what is wrong with an engine result, or an empty list if it follows the contract. */
+export function resultContractErrors(result: unknown): string[] {
+  return contractErrors('Resultado', result);
+}
+
+function contractErrors(definition: string, value: unknown): string[] {
+  const validate = ajv.getSchema(`${SCHEMA_ID}#/$defs/${definition}`)!;
+  if (validate(value)) {
     return [];
   }
   return (validate.errors ?? []).map(

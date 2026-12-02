@@ -21,7 +21,8 @@ from urllib.parse import urlsplit
 from verifier.fiscal.qr import FiscalQr, NotFiscalQrError, find_qr_texts, parse_fiscal_qr
 from verifier.image.base import Image
 from verifier.image.paper import find_paper
-from verifier.pipeline import decode_image, prepare_ocr_image
+from verifier.image.preprocess import enhance_contrast, straighten_receipt
+from verifier.pipeline import decode_image
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
@@ -86,7 +87,7 @@ def main() -> None:
 def read_photo(photo_path: Path) -> PhotoReading:
     """Las dos lecturas del pipeline (UC-02 paso 6): imagen preprocesada y foto original."""
     photo = decode_image(photo_path.read_bytes())
-    preprocessed = prepare_ocr_image(photo, find_paper(photo))
+    preprocessed = enhance_contrast(straighten_receipt(photo, find_paper(photo)).image)
     return PhotoReading(
         file_name=photo_path.name,
         preprocessed=_attempt(PREPROCESSED, preprocessed),

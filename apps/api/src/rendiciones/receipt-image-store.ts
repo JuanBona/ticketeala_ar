@@ -1,10 +1,17 @@
 // Private storage of receipt photos on an S3-compatible service (SeaweedFS, D17).
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Injectable } from '@nestjs/common';
 
 /** SeaweedFS ignores the region, but the S3 client requires one. */
 const S3_REGION = 'us-east-1';
 const DEFAULT_S3_PORT = '8333';
+/** Security: a link to a receipt photo works for 5 minutes, enough to show it on screen. */
+const SIGNED_URL_SECONDS = 300;
 
 export interface StorageSettings {
   endpoint: string;
@@ -50,6 +57,18 @@ export class ReceiptImageStore {
         Body: body,
         ContentType: contentType,
       }),
+    );
+  }
+
+  /** Security: the bucket is private; the apps only see the photo through a short-lived signed link. */
+  signedUrl(key: string): Promise<string> {
+    const { client, bucket } = this.connect();
+    return getSignedUrl(
+      client,
+      new GetObjectCommand({ Bucket: bucket, Key: key }),
+      {
+        expiresIn: SIGNED_URL_SECONDS,
+      },
     );
   }
 
