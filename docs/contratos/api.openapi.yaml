@@ -644,6 +644,34 @@ paths:
       x-roles:
         - empleado
         - contaduria
+  /expense-reports/{expenseReportId}/submission:
+    post:
+      operationId: ExpenseReportsController_submit
+      parameters:
+        - name: expenseReportId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseReportSummary'
+        '403':
+          description: La rendición no es del empleado.
+        '404':
+          description: La rendición no existe.
+        '409':
+          description: La rendición no está en borrador ni observada.
+        '422':
+          description: Solicitud no aprobada, sin gastos, gastos verificándose o en revisión (4a).
+      tags:
+        - ExpenseReports
+      x-roles:
+        - empleado
 info:
   title: AMR Viajes API
   description: 'Contrato API ↔ web y móvil. Generado desde el código: no editar a mano.'
