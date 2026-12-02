@@ -34,7 +34,7 @@ const DECISION_NAME_BY_DECISION: Record<
   (typeof DECISION_NAMES)[number]
 > = { ACCEPTED: 'aceptado', REVIEW: 'revision', ALERT: 'alerta' };
 
-const SIGNAL_RESULT_NAME_BY_RESULT: Record<
+export const SIGNAL_RESULT_NAME_BY_RESULT: Record<
   SignalResult,
   (typeof SIGNAL_RESULT_NAMES)[number]
 > = {

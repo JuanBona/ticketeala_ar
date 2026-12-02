@@ -1,6 +1,7 @@
-// Receipt upload and verification (UC-02): the endpoint, the image storage, the job queue and the engine results.
+// Receipt upload and verification (UC-02) and Contaduría's alert tray (UC-05).
 import { Module } from '@nestjs/common';
 import { AdministrationModule } from '../administracion/administration.module.js';
+import { AlertTrayService } from './alert-tray.service.js';
 import { PoliciesModule } from '../politicas/policies.module.js';
 import { TravelRequestsModule } from '../solicitudes/travel-requests.module.js';
 import { ExpenseReportsModule } from './expense-reports.module.js';
@@ -11,6 +12,7 @@ import { VerifyQueue } from './verify-queue.js';
 import { VerifyRequestBuilder } from './verify-request-builder.js';
 import { VerifyResultConsumer } from './verify-result-consumer.js';
 import { VerifyResultService } from './verify-result.service.js';
+import { ReceiptAlertsController } from './receipt-alerts.controller.js';
 import { ReceiptsController } from './receipts.controller.js';
 
 // Separate from ExpenseReportsModule because TravelRequestsModule already imports that one:
@@ -22,7 +24,7 @@ import { ReceiptsController } from './receipts.controller.js';
     AdministrationModule,
     PoliciesModule,
   ],
-  controllers: [ReceiptsController],
+  controllers: [ReceiptsController, ReceiptAlertsController],
   providers: [
     ReceiptUploadService,
     ExpenseStatusService,
@@ -31,6 +33,7 @@ import { ReceiptsController } from './receipts.controller.js';
     VerifyQueue,
     VerifyResultService,
     VerifyResultConsumer,
+    AlertTrayService,
   ],
 })
 export class ReceiptsModule {}

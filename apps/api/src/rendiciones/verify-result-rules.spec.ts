@@ -1,7 +1,12 @@
 // Tests of the rules that turn the engine result into changes to the expense (D21, D23, D25).
-import { ExpenseVerificationStatus } from '../generated/prisma/enums.js';
+import {
+  ExpenseVerificationStatus,
+  ReviewStatus,
+  VerificationDecision,
+} from '../generated/prisma/enums.js';
 import {
   countsAsImageAttempt,
+  initialReviewStatus,
   isAwaitedResult,
   readFieldsUpdate,
   staysActive,
@@ -86,4 +91,19 @@ describe('readFieldsUpdate (UC-02 step 6)', () => {
 
     expect(update.amount).toBeUndefined();
   });
+});
+
+describe('initialReviewStatus (UC-05, D08)', () => {
+  it('leaves an alerta pending for Contaduría', () => {
+    expect(initialReviewStatus(VerificationDecision.ALERT)).toBe(
+      ReviewStatus.PENDING,
+    );
+  });
+
+  it.each([VerificationDecision.ACCEPTED, VerificationDecision.REVIEW])(
+    'needs no review for %s',
+    (decision) => {
+      expect(initialReviewStatus(decision)).toBe(ReviewStatus.NOT_REQUIRED);
+    },
+  );
 });

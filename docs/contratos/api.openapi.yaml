@@ -488,6 +488,23 @@ paths:
         - Receipts
       x-roles:
         - empleado
+  /receipt-alerts:
+    get:
+      operationId: ReceiptAlertsController_listPending
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertTrayItem'
+      tags:
+        - ReceiptAlerts
+      x-roles:
+        - contaduria
 info:
   title: AMR Viajes API
   description: 'Contrato API ↔ web y móvil. Generado desde el código: no editar a mano.'
@@ -1213,5 +1230,66 @@ components:
         - rejectionMessage
         - fields
         - verification
+    FailedSignal:
+      type: object
+      properties:
+        result:
+          enum:
+            - ok
+            - advertencia
+            - falla
+            - no_aplica
+          type: string
+        code:
+          type: string
+          description: S01 to S12.
+        detail:
+          type: string
+          nullable: true
+      required:
+        - result
+        - code
+        - detail
+    AlertTrayItem:
+      type: object
+      properties:
+        expenseId:
+          type: number
+        travelRequestId:
+          type: number
+        employeeNumber:
+          type: number
+        employeeName:
+          type: string
+        destination:
+          type: string
+          description: City and country of the trip.
+        amount:
+          type: string
+          description: Text with 2 decimals.
+        currency:
+          type: string
+          description: ISO 4217.
+        score:
+          type: number
+          description: 0 to 100.
+        verifiedAt:
+          type: string
+          description: When the engine decided the alert (ISO 8601); the tray's age.
+        failedSignals:
+          type: array
+          items:
+            $ref: '#/components/schemas/FailedSignal'
+      required:
+        - expenseId
+        - travelRequestId
+        - employeeNumber
+        - employeeName
+        - destination
+        - amount
+        - currency
+        - score
+        - verifiedAt
+        - failedSignals
 security:
   - bearer: []

@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import {
   countsAsImageAttempt,
   DECISION_BY_RESULT,
+  initialReviewStatus,
   isAwaitedResult,
   readFieldsUpdate,
   SIGNAL_RESULT_BY_RESULT,
@@ -105,13 +106,15 @@ async function createVerification(
   result: VerifyResult,
   signalIds: Map<string, number>,
 ): Promise<void> {
+  const decision = DECISION_BY_RESULT[result.decision!];
   await transaction.receiptVerification.create({
     data: {
       expenseId: result.gasto_id,
       parameterVersion: result.version_parametros!,
       imageQuality: result.calidad_imagen!.nitidez,
       score: result.puntaje!,
-      decision: DECISION_BY_RESULT[result.decision!],
+      decision,
+      reviewStatus: initialReviewStatus(decision),
       ocrResponse: (result.respuesta_ocr ?? undefined) as Prisma.InputJsonValue,
       qrData: (result.qr ?? undefined) as Prisma.InputJsonValue,
       signals: { create: toSignalRows(result, signalIds) },

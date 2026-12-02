@@ -2,8 +2,9 @@
 import type { Prisma } from '../generated/prisma/client.js';
 import {
   ExpenseVerificationStatus,
+  ReviewStatus,
   type SignalResult,
-  type VerificationDecision,
+  VerificationDecision,
 } from '../generated/prisma/enums.js';
 
 export type ResultStatus =
@@ -61,6 +62,15 @@ export const DECISION_BY_RESULT: Record<
   NonNullable<VerifyResult['decision']>,
   VerificationDecision
 > = { aceptado: 'ACCEPTED', revision: 'REVIEW', alerta: 'ALERT' };
+
+/** UC-05 precondition (D08): an "alerta" waits for Contaduría; other decisions need no review. */
+export function initialReviewStatus(
+  decision: VerificationDecision,
+): ReviewStatus {
+  return decision === VerificationDecision.ALERT
+    ? ReviewStatus.PENDING
+    : ReviewStatus.NOT_REQUIRED;
+}
 
 export const SIGNAL_RESULT_BY_RESULT: Record<
   ResultSignal['resultado'],
