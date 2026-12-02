@@ -619,6 +619,31 @@ paths:
         - ReceiptAlerts
       x-roles:
         - contaduria
+  /expense-reports/{expenseReportId}:
+    get:
+      operationId: ExpenseReportsController_findSummary
+      parameters:
+        - name: expenseReportId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseReportSummary'
+        '403':
+          description: La rendición no es del empleado.
+        '404':
+          description: La rendición no existe.
+      tags:
+        - ExpenseReports
+      x-roles:
+        - empleado
+        - contaduria
 info:
   title: AMR Viajes API
   description: 'Contrato API ↔ web y móvil. Generado desde el código: no editar a mano.'
@@ -1587,5 +1612,112 @@ components:
           maxLength: 500
       required:
         - message
+    ReportExpenseItem:
+      type: object
+      properties:
+        expenseType:
+          nullable: true
+          enum:
+            - alojamiento
+            - transporte
+            - comida
+            - otros
+          type: string
+        verificationStatus:
+          enum:
+            - pendiente
+            - verificado
+            - imagen_rechazada
+            - duplicado_rechazado
+            - error
+          type: string
+        issuedOn:
+          type: string
+          nullable: true
+          description: Receipt date (YYYY-MM-DD); null until the engine reads it.
+        amount:
+          type: string
+          nullable: true
+          description: Text with 2 decimals; null until the engine reads it.
+        decision:
+          nullable: true
+          enum:
+            - aceptado
+            - revision
+            - alerta
+          type: string
+        reviewOutcome:
+          nullable: true
+          description: Contaduría's resolution of an alert (UC-05); null if not reviewed.
+          enum:
+            - aceptado
+            - rechazado
+          type: string
+        expenseId:
+          type: number
+        currency:
+          type: string
+          description: ISO 4217.
+        countsInTotal:
+          type: boolean
+          description: 'D44: whether it adds to the total.'
+      required:
+        - expenseType
+        - verificationStatus
+        - issuedOn
+        - amount
+        - decision
+        - reviewOutcome
+        - expenseId
+        - currency
+        - countsInTotal
+    ExpenseReportSummary:
+      type: object
+      properties:
+        status:
+          enum:
+            - borrador
+            - presentada
+            - aprobada
+            - observada
+          type: string
+        submittedOn:
+          type: string
+          nullable: true
+          description: YYYY-MM-DD; null until submitted.
+        remark:
+          type: string
+          nullable: true
+          description: Contaduría's last remark (UC-04 7a, UC-05 6b).
+        expenseReportId:
+          type: number
+        travelRequestId:
+          type: number
+        employeeNumber:
+          type: number
+        total:
+          type: string
+          description: 'Pesos, 2 decimals. RN12: recalculated until approved, frozen afterwards.'
+        advancedAmount:
+          type: string
+          description: Advance received, pesos, 2 decimals.
+        estimatedBalance:
+          type: string
+          description: 'Advance minus total: positive, the employee returns it; negative, the Mutual owes it.'
+        expenses:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportExpenseItem'
+      required:
+        - status
+        - submittedOn
+        - remark
+        - expenseReportId
+        - travelRequestId
+        - employeeNumber
+        - total
+        - advancedAmount
+        - estimatedBalance
+        - expenses
 security:
   - bearer: []

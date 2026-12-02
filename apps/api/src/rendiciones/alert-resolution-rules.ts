@@ -176,7 +176,8 @@ export interface ReportExpense {
 
 const REPORT_CURRENCY = 'ARS';
 
-function countsInTotal(expense: ReportExpense): boolean {
+/** D44: whether an expense adds to the report total. */
+export function countsInTotal(expense: ReportExpense): boolean {
   return (
     expense.active &&
     expense.verificationStatus === ExpenseVerificationStatus.VERIFIED &&
