@@ -383,6 +383,10 @@
           "$ref": "#/$defs/GastoId",
           "description": "gasto_id del comprobante original, para mostrarlo (UC-02 7a)"
         },
+        "similar_a": {
+          "$ref": "#/$defs/GastoId",
+          "description": "Solo en verificado y solo si S08 da falla: gasto_id de dhash_previos con menor distancia de Hamming, para que Contaduría vea el original (UC-05 paso 4, D43)"
+        },
         "detalle": {
           "type": "string",
           "minLength": 1,
@@ -430,6 +434,10 @@
               }
             }
           }
+        },
+        {
+          "if": { "properties": { "estado": { "not": { "const": "verificado" } } } },
+          "then": { "not": { "required": ["similar_a"] } }
         },
         {
           "if": { "properties": { "estado": { "const": "error" } } },
