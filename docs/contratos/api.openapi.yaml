@@ -432,6 +432,62 @@ paths:
         - Receipts
       x-roles:
         - empleado
+  /expenses/{expenseId}:
+    get:
+      operationId: ReceiptsController_findStatus
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseStatusResponse'
+        '403':
+          description: El gasto no es del empleado.
+        '404':
+          description: El gasto no existe.
+      tags:
+        - Receipts
+      x-roles:
+        - empleado
+  /expenses/{expenseId}/image:
+    post:
+      operationId: ReceiptsController_replaceImage
+      parameters:
+        - name: expenseId
+          required: true
+          in: path
+          schema:
+            type: number
+      responses:
+        '201':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptUploadResponse'
+        '403':
+          description: El gasto no es del empleado.
+        '404':
+          description: El gasto no existe.
+        '409':
+          description: La foto del gasto no fue rechazada, o la rendición ya no admite comprobantes.
+        '413':
+          description: La foto pesa más de 10 MB.
+        '415':
+          description: El archivo no es una foto JPEG o PNG.
+        '502':
+          description: 'No se pudo encolar la verificación: el gasto queda pendiente para reintentar.'
+      tags:
+        - Receipts
+      x-roles:
+        - empleado
 info:
   title: AMR Viajes API
   description: 'Contrato API ↔ web y móvil. Generado desde el código: no editar a mano.'
@@ -1017,11 +1073,145 @@ components:
           type: number
         imageAttempts:
           type: number
-          description: 'D25: photos already rejected for this expense (N of D21).'
+          description: 'D21, D25: photos the engine already processed for this expense (an engine error does not count).'
       required:
         - verificationStatus
         - expenseId
         - expenseReportId
         - imageAttempts
+    ReadReceiptFields:
+      type: object
+      properties:
+        issuedOn:
+          type: string
+          description: YYYY-MM-DD.
+        amount:
+          type: string
+          description: Text with 2 decimals.
+        currency:
+          type: string
+          description: ISO 4217.
+        supplierCuit:
+          type: string
+          nullable: true
+        receiptType:
+          type: string
+          nullable: true
+          description: Official ARCA code (D32).
+        pointOfSale:
+          type: number
+          nullable: true
+        receiptNumber:
+          type: string
+          nullable: true
+        cae:
+          type: string
+          nullable: true
+      required:
+        - issuedOn
+        - amount
+        - currency
+        - supplierCuit
+        - receiptType
+        - pointOfSale
+        - receiptNumber
+        - cae
+    SignalSummary:
+      type: object
+      properties:
+        result:
+          enum:
+            - ok
+            - advertencia
+            - falla
+            - no_aplica
+          type: string
+        code:
+          type: string
+          description: S01 to S12.
+        observedValue:
+          type: string
+          nullable: true
+        penalty:
+          type: number
+        detail:
+          type: string
+          nullable: true
+      required:
+        - result
+        - code
+        - observedValue
+        - penalty
+        - detail
+    VerificationSummary:
+      type: object
+      properties:
+        decision:
+          enum:
+            - aceptado
+            - revision
+            - alerta
+          type: string
+        parameterVersion:
+          type: number
+        score:
+          type: number
+          description: 0 to 100.
+        signals:
+          type: array
+          items:
+            $ref: '#/components/schemas/SignalSummary'
+      required:
+        - decision
+        - parameterVersion
+        - score
+        - signals
+    ExpenseStatusResponse:
+      type: object
+      properties:
+        verificationStatus:
+          enum:
+            - pendiente
+            - verificado
+            - imagen_rechazada
+            - duplicado_rechazado
+            - error
+          type: string
+        expenseId:
+          type: number
+        expenseReportId:
+          type: number
+        imageAttempts:
+          type: number
+          description: 'D21, D25: photos the engine already processed for this expense (an engine error does not count).'
+        imageUrl:
+          type: string
+          nullable: true
+          description: Signed link to the photo, valid for a few minutes; null if the expense has no photo.
+        rejectionMessage:
+          type: string
+          nullable: true
+          description: 'UC-02 4a: what to do when the photo was rejected; null otherwise.'
+        fields:
+          nullable: true
+          description: Only when verificado (D25).
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/ReadReceiptFields'
+        verification:
+          nullable: true
+          description: Only when verificado (D25).
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/VerificationSummary'
+      required:
+        - verificationStatus
+        - expenseId
+        - expenseReportId
+        - imageAttempts
+        - imageUrl
+        - rejectionMessage
+        - fields
+        - verification
 security:
   - bearer: []

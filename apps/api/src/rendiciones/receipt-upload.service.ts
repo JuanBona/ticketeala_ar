@@ -1,13 +1,18 @@
-// UC-02 steps 1 to 4 (API side): checks the request, stores the photo, creates the pending expense and queues it.
+// UC-02 steps 1 to 4 and 4a (API side): checks the request, stores the photo, creates or restarts the expense and queues it.
 import {
   BadGatewayException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   UnprocessableEntityException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { TravelRequestStatus } from '../generated/prisma/enums.js';
+import type { Expense } from '../generated/prisma/client.js';
+import {
+  ExpenseVerificationStatus,
+  TravelRequestStatus,
+} from '../generated/prisma/enums.js';
 import { todayInArgentina } from '../solicitudes/travel-request-rules.js';
 import { TravelRequestsService } from '../solicitudes/travel-requests.service.js';
 import {
@@ -16,6 +21,7 @@ import {
 } from './dto/upload-receipt.request.js';
 import type { ReceiptUploadResponse } from './dto/receipt-upload.responses.js';
 import { ExpenseReportService } from './expense-report.service.js';
+import { STATUS_NAME_BY_STATUS } from './expense-status-rules.js';
 import { ExpenseService, type NewPendingExpense } from './expense.service.js';
 import {
   buildImageKey,
@@ -25,7 +31,10 @@ import {
 } from './receipt-image-rules.js';
 import { ReceiptImageStore } from './receipt-image-store.js';
 import { VerifyQueue } from './verify-queue.js';
-import { VerifyRequestBuilder } from './verify-request-builder.js';
+import {
+  VerifyRequestBuilder,
+  type ExpenseOwner,
+} from './verify-request-builder.js';
 import type { VerifyRequest } from './verify-request-rules.js';
 
 const DEFAULT_CURRENCY = 'ARS';
@@ -63,17 +72,44 @@ export class ReceiptUploadService {
     const expense = await this.expenses.createPending(
       toPendingExpense(report.id, imageKey, request),
     );
-    // UC-02 step 4: hand the job to the engine. If the queue is down the expense stays "pendiente" (502).
-    const verifyRequest = await this.requestBuilder.build(expense, {
+    return this.queueVerification(expense, {
       employeeNumber,
       travelRequestId: request.travelRequestId,
     });
+  }
+
+  /**
+   * UC-02 4a: after "imagen_rechazada" the employee sends another photo for the SAME expense, so the
+   * attempt count keeps growing and the engine forces a decision at attempt N (D21).
+   */
+  async replaceImage(
+    employeeNumber: number,
+    expenseId: number,
+    image: Express.Multer.File | undefined,
+  ): Promise<ReceiptUploadResponse> {
+    const format = requireImageFormat(image);
+    const owned = await this.expenses.findOwned(employeeNumber, expenseId);
+    requireImageRejected(owned);
+    const travelRequestId = owned.expenseReport.travelRequestId;
+    const report = await this.reports.requireOpenReport(travelRequestId);
+    const imageKey = buildImageKey(report.id, format);
+    await this.imageStore.save(imageKey, image!.buffer, contentTypeOf(format));
+    const expense = await this.expenses.restartWithImage(expenseId, imageKey);
+    return this.queueVerification(expense, { employeeNumber, travelRequestId });
+  }
+
+  /** UC-02 step 4: hand the job to the engine. If the queue is down the expense stays "pendiente" (502). */
+  private async queueVerification(
+    expense: Expense,
+    owner: ExpenseOwner,
+  ): Promise<ReceiptUploadResponse> {
+    const verifyRequest = await this.requestBuilder.build(expense, owner);
     // The job id is saved before publishing, so the result can never arrive before the API knows it.
     await this.expenses.recordVerificationJob(expense.id, verifyRequest.job_id);
     await this.publishOrFail(verifyRequest);
     return {
       expenseId: expense.id,
-      expenseReportId: report.id,
+      expenseReportId: expense.expenseReportId,
       verificationStatus: 'pendiente',
       imageAttempts: expense.imageAttempts,
     };
@@ -127,6 +163,16 @@ function requireImageFormat(
     );
   }
   return format;
+}
+
+/** UC-02 4a: only a rejected photo is replaced; any other state already has its answer or is waiting for it. */
+function requireImageRejected(expense: Expense): void {
+  if (expense.verificationStatus === ExpenseVerificationStatus.IMAGE_REJECTED) {
+    return;
+  }
+  throw new ConflictException(
+    `El gasto ${expense.id} está ${STATUS_NAME_BY_STATUS[expense.verificationStatus]}: solo se cambia la foto si fue rechazada`,
+  );
 }
 
 function toPendingExpense(
