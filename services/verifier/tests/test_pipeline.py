@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from contract_schema import RESULT_DEFINITION, validation_errors
 from fiscal_qr_samples import arca_qr_url, qr_url_with_parameter, synthetic_arca_json
-from ocr_doubles import CountingOcr, OcrWithReadFields, UnavailableOcr
+from ocr_doubles import CountingOcr, OcrWithText, UnavailableOcr, synthetic_text_without
 from synthetic_images import (
     SMALL_QR_MODULE_PIXELS,
     receipt_photo_png,
@@ -84,6 +84,24 @@ def test_raw_ocr_response_goes_into_the_result(queue_request_document: dict[str,
     assert "COMERCIO SINTETICO SRL" in document["respuesta_ocr"]["fullTextAnnotation"]["text"]
 
 
+def test_fields_are_extracted_from_the_ocr_text(queue_request_document: dict[str, Any]) -> None:
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+
+    document = as_document(verify(request, receipt_photo_png(), CountingOcr()))
+
+    # factura-a-sintetica.json dice "CUIT: 30-11111111-8" y "CAE N°: 76432109876543".
+    assert document["campos"]["cuit"]["valor"] == "30111111118"
+    assert document["campos"]["cae"]["valor"] == "76432109876543"
+
+
+def test_amounts_are_not_extracted_yet(queue_request_document: dict[str, Any]) -> None:
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+
+    document = as_document(verify(request, receipt_photo_png(), CountingOcr()))
+
+    assert document["campos"]["total"] == {"valor": None, "confianza": None}
+
+
 def test_currency_without_qr_is_the_declared_one(queue_request_document: dict[str, Any]) -> None:
     queue_request_document["contexto"]["moneda_declarada"] = "USD"
     request = build_request(queue_request_document, PASSING_MINIMUM)
@@ -138,38 +156,34 @@ def test_broken_qr_does_not_stop_the_verification(queue_request_document: dict[s
     assert document["campos"]["moneda"] == {"valor": "USD", "confianza": None}
 
 
-@pytest.mark.parametrize("field_name", ["total", "date", "cuit"])
+@pytest.mark.parametrize(
+    ("field_name", "line_label"),
+    [("total", "Importe Total"), ("fecha", "Fecha de Emision"), ("cuit", "CUIT:")],
+)
 def test_missing_key_field_takes_the_decision_to_review(
-    queue_request_document: dict[str, Any], field_name: str
+    queue_request_document: dict[str, Any], field_name: str, line_label: str
 ) -> None:
     request = build_request(queue_request_document, PASSING_MINIMUM)
-    unreadable_field = OcrWithReadFields({field_name: None})
+    unreadable_field = OcrWithText(synthetic_text_without(line_label))
 
     document = as_document(verify(request, receipt_photo_png(), unreadable_field))
 
-    # Sin la regla daría aceptado: S04 a S06 dan no_aplica sin esos datos y no restan puntos.
+    # Hasta la parte 2 de la extracción el total sale siempre nulo, así que sin fecha o sin CUIT
+    # también da revision por el total; D48 por campo se prueba en test_scoring.
+    assert document["campos"][field_name]["valor"] is None
     assert document["decision"] == "revision"
 
 
-def test_receipt_with_every_key_field_keeps_the_normal_decision(
+def test_photo_read_by_vision_is_at_least_review_until_amounts_are_extracted(
     queue_request_document: dict[str, Any],
 ) -> None:
     request = build_request(queue_request_document, PASSING_MINIMUM)
 
     document = as_document(verify(request, receipt_photo_png(), CountingOcr()))
 
-    assert document["decision"] == "aceptado"
-
-
-def test_foreign_receipt_without_cuit_but_with_foreign_tax_id_keeps_the_normal_decision(
-    queue_request_document: dict[str, Any],
-) -> None:
-    request = build_request(queue_request_document, PASSING_MINIMUM)
-    foreign_receipt = OcrWithReadFields({"cuit": None, "foreign_tax_id": "76.543.210-K"})
-
-    document = as_document(verify(request, receipt_photo_png(), foreign_receipt))
-
-    assert document["decision"] == "aceptado"
+    # La fecha y el CUIT se leen, pero el total no se extrae hasta la parte 2: D48 da revision.
+    assert document["campos"]["total"]["valor"] is None
+    assert document["decision"] == "revision"
 
 
 def test_forced_photo_with_a_missing_key_field_is_reviewed(
@@ -177,8 +191,9 @@ def test_forced_photo_with_a_missing_key_field_is_reviewed(
 ) -> None:
     queue_request_document["intento"] = LAST_ATTEMPT
     request = build_request(queue_request_document, FAILING_MINIMUM)
+    unreadable_total = OcrWithText(synthetic_text_without("Importe Total"))
 
-    document = as_document(verify(request, receipt_photo_png(), OcrWithReadFields({"total": None})))
+    document = as_document(verify(request, receipt_photo_png(), unreadable_total))
 
     assert document["calidad_imagen"]["forzada"] is True
     assert document["decision"] == "revision"
@@ -207,7 +222,8 @@ def test_failed_s01_on_the_last_attempt_is_processed_and_marked_forced(
 
     assert document["estado"] == "verificado"
     assert document["calidad_imagen"]["forzada"] is True
-    # Sin la foto forzada daría 100 puntos y aceptado; D21 lo baja a revision.
+    # D21 lo baja a revision; hasta la parte 2, D48 también (sin total). D21 sola se prueba en
+    # test_scoring (test_forced_image_lowers_accepted_to_review).
     assert document["decision"] == "revision"
 
 

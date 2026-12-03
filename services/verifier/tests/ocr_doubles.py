@@ -1,13 +1,13 @@
-"""Dobles del OCR para los tests: uno que cuenta las llamadas, otro que no lee algunos campos y
-otro que no responde."""
+"""Dobles del OCR para los tests: uno que cuenta las llamadas, otro que lee un texto dado y otro
+que no responde."""
 
-from dataclasses import replace
+import json
 from pathlib import Path
 
-from verifier.contract import ReadField
 from verifier.image.base import Image
 from verifier.ocr.base import OcrReading, OcrUnavailableError
 from verifier.ocr.fake import FakeOcr
+from verifier.ocr.vision_response import parse_vision_response
 
 RECORDINGS_DIRECTORY = Path(__file__).resolve().parents[1] / "verifier" / "ocr" / "recordings"
 SYNTHETIC_RECORDING = RECORDINGS_DIRECTORY / "factura-a-sintetica.json"
@@ -25,23 +25,25 @@ class CountingOcr:
         return self._fake.read(image)
 
 
-class OcrWithReadFields:
-    """La grabación sintética con algunos campos cambiados ({"total": None}: total ilegible).
+class OcrWithText:
+    """Un OCR que lee el texto dado, sin palabras: los campos extraídos tienen confianza nula."""
 
-    Las claves son los nombres del modelo (total, date, cuit, foreign_tax_id, …).
-    """
-
-    def __init__(self, values: dict[str, str | None]) -> None:
-        self._fake = FakeOcr(SYNTHETIC_RECORDING)
-        self._values = values
+    def __init__(self, full_text: str) -> None:
+        raw_response = {"fullTextAnnotation": {"text": full_text}}
+        self._reading = OcrReading(
+            raw_response=raw_response, text=parse_vision_response(raw_response)
+        )
 
     def read(self, image: Image) -> OcrReading:
-        reading = self._fake.read(image)
-        changed = {
-            name: ReadField(value=value, confidence=None if value is None else 1.0)
-            for name, value in self._values.items()
-        }
-        return replace(reading, read_fields=reading.read_fields.model_copy(update=changed))
+        return self._reading
+
+
+def synthetic_text_without(label: str) -> str:
+    """El texto de la grabación sintética sin la línea que empieza con label ("CUIT:")."""
+    recording = json.loads(SYNTHETIC_RECORDING.read_text(encoding="utf-8"))
+    full_text: str = recording["respuesta_ocr"]["fullTextAnnotation"]["text"]
+    kept_lines = [line for line in full_text.splitlines() if not line.startswith(label)]
+    return "\n".join(kept_lines)
 
 
 class UnavailableOcr:

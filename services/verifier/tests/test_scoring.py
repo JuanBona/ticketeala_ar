@@ -200,6 +200,46 @@ def test_forced_image_is_flagged(parameters: Parameters) -> None:
     assert verdict.image_forced is True
 
 
+def read_fields_from(document: dict[str, Any]) -> ReadFields:
+    """Los campos leídos desde JSON, con los nombres en español del contrato."""
+    return ReadFields.model_validate_json(json.dumps(document))
+
+
+@pytest.mark.parametrize("field_name", ["total", "fecha", "cuit"])
+def test_missing_key_field_alone_lowers_accepted_to_review(
+    parameters: Parameters, read_fields_document: dict[str, Any], field_name: str
+) -> None:
+    # En el ejemplo de 12.5, id_fiscal_extranjero ya es nulo: sin CUIT, el emisor no se identifica.
+    read_fields_document[field_name] = {"valor": None, "confianza": None}
+    accepted = decide(results_with(), parameters, FIRST_ATTEMPT)
+
+    verdict = require_review_without_key_fields(accepted, read_fields_from(read_fields_document))
+
+    assert verdict.decision is Decision.REVIEW
+
+
+def test_every_key_field_keeps_accepted(
+    parameters: Parameters, read_fields_document: dict[str, Any]
+) -> None:
+    accepted = decide(results_with(), parameters, FIRST_ATTEMPT)
+
+    verdict = require_review_without_key_fields(accepted, read_fields_from(read_fields_document))
+
+    assert verdict.decision is Decision.ACCEPTED
+
+
+def test_foreign_tax_id_without_cuit_keeps_accepted(
+    parameters: Parameters, read_fields_document: dict[str, Any]
+) -> None:
+    read_fields_document["cuit"] = {"valor": None, "confianza": None}
+    read_fields_document["id_fiscal_extranjero"] = {"valor": "76.543.210-K", "confianza": 0.9}
+    accepted = decide(results_with(), parameters, FIRST_ATTEMPT)
+
+    verdict = require_review_without_key_fields(accepted, read_fields_from(read_fields_document))
+
+    assert verdict.decision is Decision.ACCEPTED
+
+
 def test_missing_key_field_keeps_alert(
     parameters: Parameters, read_fields_document: dict[str, Any]
 ) -> None:

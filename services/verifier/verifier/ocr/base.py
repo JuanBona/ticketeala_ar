@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 from typing import Protocol
 
-from verifier.contract import OcrResponse, ReadFields
+from verifier.contract import OcrResponse
 from verifier.image.base import Image
 
 
@@ -43,14 +43,10 @@ class OcrText:
 
 @dataclass(frozen=True)
 class OcrReading:
-    """Respuesta cruda del proveedor (va al resultado), los campos del comprobante y el texto leído.
-
-    Mientras no haya extracción, read_fields son los campos grabados del OCR falso; Google Vision
-    los deja vacíos. El próximo paso los extrae de text y read_fields sale de acá.
-    """
+    """Respuesta cruda del proveedor (va al resultado) y el texto leído, del que la extracción
+    saca los campos (12.5, D50)."""
 
     raw_response: OcrResponse
-    read_fields: ReadFields
     text: OcrText
 
 

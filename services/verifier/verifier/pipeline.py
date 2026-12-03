@@ -1,4 +1,5 @@
-"""Arma el Resultado: S01, preprocesamiento, QR fiscal, OCR, señales y puntaje (12.5, D20, D39)."""
+"""Arma el Resultado: S01, preprocesamiento, QR fiscal, OCR, extracción, señales y puntaje (12.5,
+D20, D39)."""
 
 from dataclasses import dataclass
 
@@ -7,10 +8,8 @@ import numpy as np
 
 from verifier.contract import (
     Context,
-    CurrencyField,
     ImageQuality,
     Parameters,
-    ReadFields,
     RejectedImageResult,
     Request,
     Result,
@@ -20,6 +19,7 @@ from verifier.contract import (
     VerificationStatus,
     VerifiedResult,
 )
+from verifier.extraction.fields import extract_fields, to_read_fields
 from verifier.fiscal.qr import FiscalQr, qr_search_images, read_fiscal_qr
 from verifier.image.base import Image
 from verifier.image.dhash import compute_dhash, hash_region
@@ -119,7 +119,8 @@ def _verified(
     """D20: las 12 señales, puntaje y decisión; mínimo revision con la foto forzada (D21) o sin
     campos clave (D48)."""
     fiscal_qr = reading.fiscal_qr
-    read_fields = _with_receipt_currency(reading.ocr.read_fields, fiscal_qr, request.context)
+    currency = _receipt_currency(fiscal_qr, request.context)
+    read_fields = to_read_fields(extract_fields(reading.ocr.text), currency)
     signal_input = SignalInput(read_fields=read_fields, qr=fiscal_qr, context=request.context)
     outcomes = _signal_outcomes(image_check.s01, signal_input, request.parameters)
     results = {code: outcome.result for code, outcome in outcomes.items()}
@@ -147,14 +148,11 @@ def _verified(
     )
 
 
-def _with_receipt_currency(
-    read_fields: ReadFields, fiscal_qr: FiscalQr | None, context: Context
-) -> ReadFields:
+def _receipt_currency(fiscal_qr: FiscalQr | None, context: Context) -> str:
     """D31: la moneda del QR de ARCA en ISO 4217; sin QR o con un código que no está en la tabla,
-    la que declaró el empleado. Confianza nula: no la lee el OCR."""
+    la que declaró el empleado."""
     qr_currency = None if fiscal_qr is None else fiscal_qr.currency
-    currency = CurrencyField(value=qr_currency or context.declared_currency, confidence=None)
-    return read_fields.model_copy(update={"currency": currency})
+    return qr_currency or context.declared_currency
 
 
 def _signal_outcomes(

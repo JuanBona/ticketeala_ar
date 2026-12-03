@@ -12,7 +12,6 @@ from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 from google.cloud import vision
 
-from verifier.contract import CurrencyField, ReadField, ReadFields, ReceiptTypeField
 from verifier.image.base import Image
 from verifier.ocr.base import OcrReading, OcrUnavailableError
 from verifier.ocr.vision_response import parse_vision_response
@@ -22,8 +21,6 @@ JPEG_QUALITY = 90
 MAXIMUM_REQUEST_IMAGE_BYTES = 7 * 1024 * 1024
 # Achica un poco más que la proporción justa, porque el tamaño del JPEG no baja exacto con el área.
 SHRINK_MARGIN = 0.9
-# El OCR no lee la moneda: el pipeline siempre la reemplaza por la del QR o la declarada (D31).
-UNREAD_CURRENCY = "ARS"
 
 
 class TextDetectionClient(Protocol):
@@ -35,7 +32,7 @@ class TextDetectionClient(Protocol):
 
 
 class VisionOcr:
-    """D47: lee el texto con Google Vision; los campos quedan sin leer hasta la extracción."""
+    """D47: lee el texto con Google Vision; los campos los saca después la extracción (D50)."""
 
     def __init__(self, client: TextDetectionClient, timeout_seconds: float) -> None:
         self._client = client
@@ -55,11 +52,7 @@ class VisionOcr:
             use_integers_for_enums=False,
             always_print_fields_with_no_presence=False,
         )
-        return OcrReading(
-            raw_response=raw_response,
-            read_fields=unread_fields(),
-            text=parse_vision_response(raw_response),
-        )
+        return OcrReading(raw_response=raw_response, text=parse_vision_response(raw_response))
 
     def _detect_text(self, image: vision.Image) -> Any:
         try:
@@ -86,17 +79,6 @@ def encode_for_vision(image: Image, maximum_bytes: int = MAXIMUM_REQUEST_IMAGE_B
         image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         encoded = _jpeg(image)
     return encoded
-
-
-def unread_fields() -> ReadFields:
-    """Todos los campos sin leer: valor y confianza nulos (la moneda la completa el pipeline)."""
-    unread = ReadField(value=None, confidence=None)
-    names = [name for name in ReadFields.model_fields if name not in {"receipt_type", "currency"}]
-    return ReadFields(
-        **{name: unread for name in names},
-        receipt_type=ReceiptTypeField(value=None, confidence=None),
-        currency=CurrencyField(value=UNREAD_CURRENCY, confidence=None),
-    )
 
 
 def _jpeg(image: Image) -> bytes:
