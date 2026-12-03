@@ -1,7 +1,8 @@
 """OCR falso: devuelve una respuesta grabada, para probar sin red ni costo (D28).
 
-La grabación es un JSON con "respuesta_ocr" (la respuesta cruda) y "campos" (los campos ya
-extraídos, en el formato del contrato). Todavía no hay extracción real: llega en el paso 6.
+La grabación es un JSON con "respuesta_ocr" (la respuesta cruda de Google Vision, de donde sale el
+texto con el mismo lector que usa el adaptador real) y "campos" (los campos ya extraídos, en el
+formato del contrato). Todavía no hay extracción real: llega en el paso 6.
 """
 
 import json
@@ -12,6 +13,7 @@ from pydantic import ValidationError
 from verifier.contract import ReadFields
 from verifier.image.base import Image
 from verifier.ocr.base import OcrReading
+from verifier.ocr.vision_response import parse_vision_response
 
 
 class InvalidRecordingError(ValueError):
@@ -44,4 +46,8 @@ def _load_recording(path: Path) -> OcrReading:
         raise InvalidRecordingError(
             f"Los campos de la grabación del OCR {path} no cumplen el contrato: {error}"
         ) from error
-    return OcrReading(raw_response=raw_response, read_fields=read_fields)
+    return OcrReading(
+        raw_response=raw_response,
+        read_fields=read_fields,
+        text=parse_vision_response(raw_response),
+    )

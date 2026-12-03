@@ -15,6 +15,7 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
 | 5 | Hecho (PR #20) | `feat/verifier-transport` | Pipeline, `POST /verify`, worker de Redis Streams, almacenamiento S3 y OCR falso. Destraba la integración con la API | La parte de `POST /verify` del 8 |
 | 6 | En curso | `feat/verifier-ocr` | Adaptador de Google Vision, extracción de campos, QR fiscal (con la especificación de ARCA citada), S02 y S03 | 5 y 6 |
 | 6 (parte 1) | En curso | `feat/verifier-qr` | Lectura del QR fiscal de ARCA con OpenCV (tercer intento con la foto ampliada 1,5 veces), moneda del QR (D31, también con el código ISO directo), regla de campos clave (D48) y D47 (Google Vision); `tools/read_qr.py` para probar con fotos | 6 |
+| 6 (parte 2) | Hecho (sin PR todavía) | `feat/verifier-vision` | Adaptador de Google Vision (D47): texto, palabras con confianza y orientación; tiempo máximo y errores como `OcrUnavailableError`; `OCR_PROVIDER` elige falso o Vision; `tools/record_vision.py`; reglas del `.gitignore` para claves. Falta la extracción de campos | 5 |
 | 7 | Pendiente | `feat/verifier-duplicates-trip` | S07, S08 (el dHash ya se calcula, PR #28, D42), haversine, S09, S10, S11 y S12 | 7 (S12 no está en ningún prompt: viene del plan) |
 | 8 | Pendiente | `feat/verifier-eval` | `eval/run_eval.py` y las métricas de UC-09 | 9 |
 
@@ -55,13 +56,25 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
   iteración 3 un control del tamaño del texto en píxeles.
 - ~~**Paso 6:** convertir la moneda del QR de ARCA (`PES`, `DOL`, …) a ISO 4217 (`ARS`, `USD`, …),
   como exige `campos.moneda` (D31).~~ Hecho en el paso 6, parte 1 (`verifier/fiscal/currencies.py`).
-- **Paso 6:** leer la orientación del texto que devuelve Google Vision. El paso 4 no gira las fotos
-  sacadas de costado: nitidez y brillo no cambian con la rotación, y saber si girar 90° o 270°
-  requiere leer el texto.
+- **Paso 6:** ~~leer la orientación del texto que devuelve Google Vision~~ (hecho: `OcrText.orientation`,
+  por mayoría de los bloques, D47). Falta usarla: el paso 4 no gira las fotos sacadas de costado.
+- **Paso 6, extracción:** el pipeline todavía toma `read_fields` de `OcrReading`. Con Vision llegan
+  vacíos, y con el falso, los de la grabación. La extracción tiene que leerlos de `OcrReading.text`.
+  Después hay que borrar `read_fields` de `OcrReading`, y los `campos` de las grabaciones pasan a ser
+  los valores esperados de los tests.
+- **Paso 6/8:** comparar CLAHE contra la foto enderezada por exactitud de campos cuando exista la
+  extracción (medición previa con 6 fotos: diferencia chica, a favor de la enderezada); si conviene,
+  cambiar D39 con una decisión nueva.
+- **Tamaño de `respuesta_ocr`:** la respuesta cruda de Vision pesa ~1 MB por comprobante (casi todo
+  por los símbolos); proponer a Juan guardar solo palabras, confianza y cajas, en un PR de contrato
+  aparte.
+- **Claves por contenido:** el `.gitignore` solo ataja claves de cuenta de servicio por el nombre. Para
+  atajar una clave renombrada hace falta un hook o un escaneo de secretos en CI (CI es de Juan Cruz).
 - **Paso 6:** OCR caído con QR legible (UC-02 5a, D30): seguir con los datos del QR y dejar S02 en
   falla. En el paso 5 no hay QR, así que un OCR caído siempre se reintenta y tras N entregas da
   `error`.
-- **Paso 6:** un tiempo máximo para la llamada al OCR real; si se pasa, `OcrUnavailableError`.
+- **Paso 6:** ~~un tiempo máximo para la llamada al OCR real; si se pasa, `OcrUnavailableError`~~
+  (hecho: `OCR_VISION_TIMEOUT_SECONDS`, sin reintento interno; reintenta el worker, D30).
 - **Paso 6 (extracción), importes de los tickets reales:** traen importes como "93565.00",
   "46,350.01" y "162,270.00" (punto decimal, con o sin coma de miles), que D38 hoy rechaza porque
   toma el punto siempre como separador de miles y rechaza el formato de EE. UU. Aceptarlos requiere

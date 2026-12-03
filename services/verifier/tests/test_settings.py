@@ -5,7 +5,9 @@ from pathlib import Path
 import pytest
 
 from verifier.settings import (
+    FakeOcrSettings,
     SettingsError,
+    VisionOcrSettings,
     load_ocr_settings,
     load_queue_settings,
     load_storage_settings,
@@ -36,6 +38,13 @@ STORAGE_ENVIRONMENT = {
     "S3_READ_TIMEOUT_SECONDS": "30",
 }
 
+# La ruta no existe: la configuración solo mira que la variable tenga una, nunca abre la clave.
+VISION_ENVIRONMENT = {
+    "OCR_PROVIDER": "vision",
+    "OCR_VISION_TIMEOUT_SECONDS": "30",
+    "GOOGLE_APPLICATION_CREDENTIALS": "ruta/que/no/existe.json",
+}
+
 
 def read_env_example() -> dict[str, str]:
     """Las líneas NOMBRE=valor de services/verifier/.env.example, sin comentarios."""
@@ -60,10 +69,36 @@ def test_storage_settings_are_read_from_the_environment() -> None:
     assert settings.read_timeout_seconds == 30.0
 
 
-def test_ocr_settings_are_read_from_the_environment() -> None:
+def test_fake_ocr_is_chosen_without_ocr_provider() -> None:
     settings = load_ocr_settings({"OCR_FAKE_RECORDING": "grabacion.json"})
 
-    assert settings.fake_recording == Path("grabacion.json")
+    assert settings == FakeOcrSettings(recording=Path("grabacion.json"))
+
+
+def test_fake_ocr_is_chosen_by_name() -> None:
+    settings = load_ocr_settings({"OCR_PROVIDER": "fake", "OCR_FAKE_RECORDING": "grabacion.json"})
+
+    assert settings == FakeOcrSettings(recording=Path("grabacion.json"))
+
+
+def test_vision_ocr_is_chosen_with_its_timeout() -> None:
+    settings = load_ocr_settings(VISION_ENVIRONMENT)
+
+    assert settings == VisionOcrSettings(timeout_seconds=30.0)
+
+
+def test_vision_ocr_requires_the_credentials_variable() -> None:
+    environment = {**VISION_ENVIRONMENT, "GOOGLE_APPLICATION_CREDENTIALS": ""}
+
+    with pytest.raises(SettingsError, match="GOOGLE_APPLICATION_CREDENTIALS"):
+        load_ocr_settings(environment)
+
+
+def test_unknown_ocr_provider_is_rejected_with_its_value() -> None:
+    environment = {**VISION_ENVIRONMENT, "OCR_PROVIDER": "textract"}
+
+    with pytest.raises(SettingsError, match="OCR_PROVIDER.*'textract'"):
+        load_ocr_settings(environment)
 
 
 def test_missing_variable_is_named_in_the_error() -> None:
@@ -93,3 +128,13 @@ def test_env_example_defines_every_setting() -> None:
     load_queue_settings(environment)
     load_storage_settings(environment)
     load_ocr_settings(environment)
+    # La ruta de la clave va vacía en el ejemplo: cada uno pone la suya, fuera del repo.
+    load_ocr_settings(
+        {**environment, "OCR_PROVIDER": "vision", "GOOGLE_APPLICATION_CREDENTIALS": "clave.json"}
+    )
+
+
+def test_env_example_chooses_the_fake_ocr() -> None:
+    settings = load_ocr_settings(read_env_example())
+
+    assert isinstance(settings, FakeOcrSettings)

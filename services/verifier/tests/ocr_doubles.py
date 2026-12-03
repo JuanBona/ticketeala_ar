@@ -1,6 +1,7 @@
 """Dobles del OCR para los tests: uno que cuenta las llamadas, otro que no lee algunos campos y
 otro que no responde."""
 
+from dataclasses import replace
 from pathlib import Path
 
 from verifier.contract import ReadField
@@ -40,7 +41,7 @@ class OcrWithReadFields:
             name: ReadField(value=value, confidence=None if value is None else 1.0)
             for name, value in self._values.items()
         }
-        return OcrReading(reading.raw_response, reading.read_fields.model_copy(update=changed))
+        return replace(reading, read_fields=reading.read_fields.model_copy(update=changed))
 
 
 class UnavailableOcr:
