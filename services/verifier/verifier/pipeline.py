@@ -1,4 +1,4 @@
-"""Arma el Resultado: S01, preprocesamiento, OCR, señales y puntaje (12.5, D20, D39)."""
+"""Arma el Resultado: S01, preprocesamiento, QR fiscal, OCR, señales y puntaje (12.5, D20, D39)."""
 
 from dataclasses import dataclass
 
@@ -20,6 +20,7 @@ from verifier.contract import (
     VerificationStatus,
     VerifiedResult,
 )
+from verifier.fiscal.qr import FiscalQr, qr_search_images, read_fiscal_qr
 from verifier.image.base import Image
 from verifier.image.dhash import compute_dhash, hash_region
 from verifier.image.paper import PaperRegion, find_paper
@@ -27,7 +28,7 @@ from verifier.image.preprocess import enhance_contrast, straighten_receipt
 from verifier.image.quality import QualityMeasurement, measure_quality
 from verifier.ocr.base import OcrProvider, OcrReading
 from verifier.parameters import check_rn22
-from verifier.scoring import decide, penalty, rejects_image
+from verifier.scoring import decide, penalty, rejects_image, require_review_without_key_fields
 from verifier.signals.base import SignalInput, SignalOutcome
 from verifier.signals.evaluation import evaluate_image_signal, evaluate_signal
 from verifier.signals.s01_image_quality import processed_anyway
@@ -48,10 +49,12 @@ class ImageCheck:
 
 
 @dataclass(frozen=True)
-class ImageAnalysis:
-    """Lo que sale de la imagen ya procesada: la lectura del OCR y el dHash (12.5, D42)."""
+class ReceiptReading:
+    """Lo que sale del comprobante: la respuesta del OCR, el QR fiscal si hay uno de ARCA y el
+    dHash (12.5, D42)."""
 
-    reading: OcrReading
+    ocr: OcrReading
+    fiscal_qr: FiscalQr | None
     dhash: str
 
 
@@ -69,7 +72,7 @@ def verify(request: Request, image_bytes: bytes, ocr: OcrProvider) -> Result:
         return _rejected_image(request, ImageCheck(measurement, s01))
     if s01.result is SignalResult.FAIL:
         s01 = processed_anyway(s01)
-    return _verified(request, ImageCheck(measurement, s01), _analyze(image, paper, ocr))
+    return _verified(request, ImageCheck(measurement, s01), _read_receipt(image, paper, ocr))
 
 
 def decode_image(image_bytes: bytes) -> Image:
@@ -85,11 +88,17 @@ def decode_image(image_bytes: bytes) -> Image:
     return image
 
 
-def _analyze(image: Image, paper: PaperRegion | None, ocr: OcrProvider) -> ImageAnalysis:
-    """12.5: se endereza una vez; CLAHE solo para el OCR (D39) y el dHash antes de CLAHE (D42)."""
+def _read_receipt(image: Image, paper: PaperRegion | None, ocr: OcrProvider) -> ReceiptReading:
+    """12.5: se endereza una vez; el dHash antes de CLAHE (D42) y CLAHE solo para el OCR (D39).
+
+    El QR fiscal se busca en la imagen del OCR, en la foto original y en la foto ampliada.
+    """
     straightened = straighten_receipt(image, paper)
-    reading = ocr.read(enhance_contrast(straightened.image))
-    return ImageAnalysis(reading, compute_dhash(hash_region(image, paper, straightened)))
+    dhash = compute_dhash(hash_region(image, paper, straightened))
+    ocr_image = enhance_contrast(straightened.image)
+    # El QR se lee antes del OCR: con el OCR caído y el QR legible se sigue con sus datos (D30).
+    fiscal_qr = read_fiscal_qr(qr_search_images(ocr_image, image))
+    return ReceiptReading(ocr.read(ocr_image), fiscal_qr, dhash)
 
 
 def _rejected_image(request: Request, image_check: ImageCheck) -> RejectedImageResult:
@@ -105,15 +114,18 @@ def _rejected_image(request: Request, image_check: ImageCheck) -> RejectedImageR
 
 
 def _verified(
-    request: Request, image_check: ImageCheck, analysis: ImageAnalysis
+    request: Request, image_check: ImageCheck, reading: ReceiptReading
 ) -> VerifiedResult:
-    """D20: las 12 señales, puntaje y decisión; con la foto forzada, mínimo revision (D21)."""
-    read_fields = _with_declared_currency(analysis.reading.read_fields, request.context)
-    # Sin QR hasta el paso 6: S03 todavía no está implementada.
-    signal_input = SignalInput(read_fields=read_fields, qr=None, context=request.context)
+    """D20: las 12 señales, puntaje y decisión; mínimo revision con la foto forzada (D21) o sin
+    campos clave (D48)."""
+    fiscal_qr = reading.fiscal_qr
+    read_fields = _with_receipt_currency(reading.ocr.read_fields, fiscal_qr, request.context)
+    signal_input = SignalInput(read_fields=read_fields, qr=fiscal_qr, context=request.context)
     outcomes = _signal_outcomes(image_check.s01, signal_input, request.parameters)
     results = {code: outcome.result for code, outcome in outcomes.items()}
-    verdict = decide(results, request.parameters, request.attempt)
+    verdict = require_review_without_key_fields(
+        decide(results, request.parameters, request.attempt), read_fields
+    )
     if verdict.score is None or verdict.decision is None:
         raise ValueError(
             f"decide devolvió {verdict.status} para el trabajo {request.job_id}: el duplicado "
@@ -125,20 +137,24 @@ def _verified(
         status=VerificationStatus.VERIFIED.value,
         parameters_version=request.parameters.version,
         image_quality=_image_quality(image_check.measurement, forced=verdict.image_forced),
-        dhash=analysis.dhash,
+        dhash=reading.dhash,
         read_fields=read_fields,
-        qr=None,
+        qr=None if fiscal_qr is None else fiscal_qr.arca_json,
         signals=_signals(outcomes, request.parameters),
         score=verdict.score,
         decision=verdict.decision,
-        ocr_response=analysis.reading.raw_response,
+        ocr_response=reading.ocr.raw_response,
     )
 
 
-def _with_declared_currency(read_fields: ReadFields, context: Context) -> ReadFields:
-    """D31: sin QR, la moneda del comprobante es la que declaró el empleado."""
-    declared = CurrencyField(value=context.declared_currency, confidence=None)
-    return read_fields.model_copy(update={"currency": declared})
+def _with_receipt_currency(
+    read_fields: ReadFields, fiscal_qr: FiscalQr | None, context: Context
+) -> ReadFields:
+    """D31: la moneda del QR de ARCA en ISO 4217; sin QR o con un código que no está en la tabla,
+    la que declaró el empleado. Confianza nula: no la lee el OCR."""
+    qr_currency = None if fiscal_qr is None else fiscal_qr.currency
+    currency = CurrencyField(value=qr_currency or context.declared_currency, confidence=None)
+    return read_fields.model_copy(update={"currency": currency})
 
 
 def _signal_outcomes(

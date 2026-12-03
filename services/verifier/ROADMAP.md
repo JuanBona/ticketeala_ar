@@ -14,6 +14,7 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
 | 4 (ajustes) | Hecho (PR #19) | `fix/verifier-contract-sharpness` | Contrato a la nitidez de Crete (D40): descripción y techo 100 de `nitidez`, ejemplos, comentario de `calidad_imagen` | — |
 | 5 | Hecho (PR #20) | `feat/verifier-transport` | Pipeline, `POST /verify`, worker de Redis Streams, almacenamiento S3 y OCR falso. Destraba la integración con la API | La parte de `POST /verify` del 8 |
 | 6 | En curso | `feat/verifier-ocr` | Adaptador de Google Vision, extracción de campos, QR fiscal (con la especificación de ARCA citada), S02 y S03 | 5 y 6 |
+| 6 (parte 1) | En curso | `feat/verifier-qr` | Lectura del QR fiscal de ARCA con OpenCV (tercer intento con la foto ampliada 1,5 veces), moneda del QR (D31, también con el código ISO directo), regla de campos clave (D48) y D47 (Google Vision); `tools/read_qr.py` para probar con fotos | 6 |
 | 6 (parte 2) | Hecho (sin PR todavía) | `feat/verifier-vision` | Adaptador de Google Vision (D47): texto, palabras con confianza y orientación; tiempo máximo y errores como `OcrUnavailableError`; `OCR_PROVIDER` elige falso o Vision; `tools/record_vision.py`; reglas del `.gitignore` para claves. Falta la extracción de campos | 5 |
 | 7 | Pendiente | `feat/verifier-duplicates-trip` | S07, S08 (el dHash ya se calcula, PR #28, D42), haversine, S09, S10, S11 y S12 | 7 (S12 no está en ningún prompt: viene del plan) |
 | 8 | Pendiente | `feat/verifier-eval` | `eval/run_eval.py` y las métricas de UC-09 | 9 |
@@ -53,8 +54,8 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
   perspectiva el CUIT queda chico y lejos. Un mínimo de tamaño del papel no alcanza. Primero, en
   el paso 6, ver si S02 (confianza del OCR por campo) atrapa estos casos; si no, evaluar en la
   iteración 3 un control del tamaño del texto en píxeles.
-- **Paso 6:** convertir la moneda del QR de ARCA (`PES`, `DOL`, …) a ISO 4217 (`ARS`, `USD`, …),
-  como exige `campos.moneda` (D31).
+- ~~**Paso 6:** convertir la moneda del QR de ARCA (`PES`, `DOL`, …) a ISO 4217 (`ARS`, `USD`, …),
+  como exige `campos.moneda` (D31).~~ Hecho en el paso 6, parte 1 (`verifier/fiscal/currencies.py`).
 - **Paso 6:** ~~leer la orientación del texto que devuelve Google Vision~~ (hecho: `OcrText.orientation`,
   por mayoría de los bloques, D47). Falta usarla: el paso 4 no gira las fotos sacadas de costado.
 - **Paso 6, extracción:** el pipeline todavía toma `read_fields` de `OcrReading`. Con Vision llegan
@@ -74,18 +75,30 @@ La última columna es el paso de la sección "Motor" de `PROMPTS.md` que cubre c
   `error`.
 - **Paso 6:** ~~un tiempo máximo para la llamada al OCR real; si se pasa, `OcrUnavailableError`~~
   (hecho: `OCR_VISION_TIMEOUT_SECONDS`, sin reintento interno; reintenta el worker, D30).
-- **Paso 6:** QR que no es de ARCA (las facturas sintéticas apuntan a surus.lat): ignorarlo para los
-  campos y decidir si S03 da `no_aplica` o `advertencia`. Hoy D30 solo permite `advertencia` en S06
-  y S10, así que elegir `advertencia` requiere cambiar D30.
-- **Paso 6:** hoy una foto ilegible puede salir aceptada, porque S01 y S02 están sin umbral (D24)
-  y, si el OCR no lee los campos, S04 a S06 dan `no_aplica`, así que nada resta puntos. Cerrarlo de
-  dos formas: calibrar S01 y S02 con Vision, y además una regla que no dependa de umbrales: si
-  faltan campos clave (total, fecha o CUIT del emisor), la decisión es como mínimo revisión. Esa
-  regla necesita una decisión nueva.
+- **Paso 6 (extracción), importes de los tickets reales:** traen importes como "93565.00",
+  "46,350.01" y "162,270.00" (punto decimal, con o sin coma de miles), que D38 hoy rechaza porque
+  toma el punto siempre como separador de miles y rechaza el formato de EE. UU. Aceptarlos requiere
+  una decisión nueva que modifique D38.
+- **Paso 6 (extracción), varios "Total" en un mismo ticket:** antes y después de descuentos, y en
+  dos monedas. Hay que definir cuál es el total del comprobante.
+- **Costo del tercer intento del QR (foto ampliada 1,5 veces):** en fotos de celular de 12 MP suma
+  unos 0,9 s (máximo 1,1 s) y lo paga toda foto sin QR de ARCA en las dos primeras imágenes; en
+  escaneos, unos 0,15 s. Queda así porque el worker es asincrónico: revisar con datos reales si
+  molesta.
+- ~~**Paso 6:** QR que no es de ARCA (las facturas sintéticas apuntan a surus.lat): ignorarlo para los
+  campos.~~ Hecho en el paso 6, parte 1: se ignora. Falta decidir, al implementar S03, si da
+  `no_aplica` o `advertencia`; hoy D30 solo permite `advertencia` en S06 y S10, así que elegir
+  `advertencia` requiere cambiar D30.
+- ~~**Paso 6:** hoy una foto ilegible puede salir aceptada, porque S01 y S02 están sin umbral (D24)
+  y, si el OCR no lee los campos, S04 a S06 dan `no_aplica`, así que nada resta puntos.~~ Hecho en
+  el paso 6, parte 1, con la regla de campos clave (D48): sin total, fecha o emisor, la decisión es
+  como mínimo revisión. Calibrar S01 y S02 con Vision sigue en los pendientes de S01.
 - **Paso 6:** girar la imagen del dHash según la orientación que lee Google Vision: hoy se calcula
   (PR #28, D42) sin orientar, y una refoto girada cambia el hash y no se detectaría como similar.
 - **Paso 7:** la comparación del dHash con `dhash_previos` (S08). El paso 7 solo compara: el hash
   ya viene en el resultado.
+- **Paso 7:** S08 llena `similar_a` en el resultado verificado (D43, opcional en el contrato):
+  sumarlo a `VerifiedResult` en `contract.py` cuando S08 compare hashes.
 - **Paso 7/8:** medir con fotos reales la distancia del dHash entre comprobantes distintos del mismo
   comercio (mismo formato), porque con 9×8 pueden dar hashes cercanos y S08 marcaría una
   refotografía que no es; si pasa, calibrar el umbral de S08 o combinar con la clave fiscal.
