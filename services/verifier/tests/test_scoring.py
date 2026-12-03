@@ -1,12 +1,19 @@
-"""Penalización, puntaje y decisión del motor (punto 12.5, D20, D21, D37)."""
+"""Penalización, puntaje y decisión del motor (punto 12.5, D20, D21, D37, D48)."""
 
 import json
 from typing import Any
 
 import pytest
 
-from verifier.contract import Decision, Parameters, SignalCode, SignalResult, VerificationStatus
-from verifier.scoring import decide, penalty, score
+from verifier.contract import (
+    Decision,
+    Parameters,
+    ReadFields,
+    SignalCode,
+    SignalResult,
+    VerificationStatus,
+)
+from verifier.scoring import decide, penalty, require_review_without_key_fields, score
 
 FIRST_ATTEMPT = 1
 LAST_ATTEMPT = 3  # intentos_maximos_imagen de la versión 1 (N de D21)
@@ -191,6 +198,58 @@ def test_forced_image_is_flagged(parameters: Parameters) -> None:
     verdict = decide(results_with(S01=SignalResult.FAIL), parameters, LAST_ATTEMPT)
 
     assert verdict.image_forced is True
+
+
+def read_fields_from(document: dict[str, Any]) -> ReadFields:
+    """Los campos leídos desde JSON, con los nombres en español del contrato."""
+    return ReadFields.model_validate_json(json.dumps(document))
+
+
+@pytest.mark.parametrize("field_name", ["total", "fecha", "cuit"])
+def test_missing_key_field_alone_lowers_accepted_to_review(
+    parameters: Parameters, read_fields_document: dict[str, Any], field_name: str
+) -> None:
+    # En el ejemplo de 12.5, id_fiscal_extranjero ya es nulo: sin CUIT, el emisor no se identifica.
+    read_fields_document[field_name] = {"valor": None, "confianza": None}
+    accepted = decide(results_with(), parameters, FIRST_ATTEMPT)
+
+    verdict = require_review_without_key_fields(accepted, read_fields_from(read_fields_document))
+
+    assert verdict.decision is Decision.REVIEW
+
+
+def test_every_key_field_keeps_accepted(
+    parameters: Parameters, read_fields_document: dict[str, Any]
+) -> None:
+    accepted = decide(results_with(), parameters, FIRST_ATTEMPT)
+
+    verdict = require_review_without_key_fields(accepted, read_fields_from(read_fields_document))
+
+    assert verdict.decision is Decision.ACCEPTED
+
+
+def test_foreign_tax_id_without_cuit_keeps_accepted(
+    parameters: Parameters, read_fields_document: dict[str, Any]
+) -> None:
+    read_fields_document["cuit"] = {"valor": None, "confianza": None}
+    read_fields_document["id_fiscal_extranjero"] = {"valor": "76.543.210-K", "confianza": 0.9}
+    accepted = decide(results_with(), parameters, FIRST_ATTEMPT)
+
+    verdict = require_review_without_key_fields(accepted, read_fields_from(read_fields_document))
+
+    assert verdict.decision is Decision.ACCEPTED
+
+
+def test_missing_key_field_keeps_alert(
+    parameters: Parameters, read_fields_document: dict[str, Any]
+) -> None:
+    read_fields_document["total"] = {"valor": None, "confianza": None}
+    read_fields = ReadFields.model_validate_json(json.dumps(read_fields_document))
+    alert = decide(results_with(S04=SignalResult.FAIL), parameters, FIRST_ATTEMPT)
+
+    verdict = require_review_without_key_fields(alert, read_fields)
+
+    assert verdict.decision is Decision.ALERT
 
 
 def test_decision_requires_every_signal(parameters: Parameters) -> None:
