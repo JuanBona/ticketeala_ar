@@ -2,9 +2,9 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
 
 from verifier.contract import Context, ReadFields, SignalParameters, SignalResult
+from verifier.fiscal.qr import FiscalQr
 from verifier.image.quality import QualityMeasurement
 
 MAXIMUM_OBSERVED_VALUE_LENGTH = 100  # valor_observado del contrato
@@ -12,10 +12,10 @@ MAXIMUM_OBSERVED_VALUE_LENGTH = 100  # valor_observado del contrato
 
 @dataclass(frozen=True)
 class SignalInput:
-    """Lo que evalúan las señales: campos leídos, QR fiscal decodificado y contexto del pedido."""
+    """Lo que evalúan las señales: campos leídos, QR fiscal de ARCA (None sin QR) y contexto."""
 
     read_fields: ReadFields
-    qr: dict[str, Any] | None
+    qr: FiscalQr | None
     context: Context
 
 

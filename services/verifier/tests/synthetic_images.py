@@ -21,11 +21,19 @@ TOOTH_WIDTH = 12
 TOOTH_HEIGHT = 8
 SHADOW_FACTOR = 0.6  # sombra con sol: la parte en sombra queda en un 60 % del brillo
 BULGE_WIDTH = 40  # cuánto se abomba hacia afuera el lado curvado, en píxeles
+# OpenCV no decodifica el QR de ARCA (unos 69 módulos de lado) con 3 píxeles por módulo; con 4, sí.
+QR_MODULE_PIXELS = 4
+# El QR chico: solo se lee con la foto ampliada, como el de un ticket real escaneado.
+SMALL_QR_MODULE_PIXELS = 3
+QR_QUIET_ZONE_MODULES = 4  # margen blanco que pide la norma del QR alrededor del código
+QR_RECEIPT_SHAPE = (600, 420)  # más grande que RECEIPT_SHAPE para que entre el QR de 4 píxeles
+QR_RECEIPT_CORNER = (100, 300)  # arriba, izquierda del comprobante con QR dentro de la foto
+WHITE = 255
 
 
-def receipt() -> Image:
+def receipt(shape: tuple[int, int] = RECEIPT_SHAPE) -> Image:
     """Papel claro con renglones de texto oscuro, como un ticket."""
-    height, width = RECEIPT_SHAPE
+    height, width = shape
     paper = np.full((height, width, 3), PAPER_GRAY, np.uint8)
     for line_number, baseline in enumerate(range(2 * MARGIN, height - MARGIN, LINE_SPACING)):
         text = f"ITEM {line_number:02d} ..... $ {line_number * 137:>5},00"
@@ -137,7 +145,55 @@ def upright_quad(top: int, left: int) -> Quad:
 
 def receipt_photo_png() -> bytes:
     """Un comprobante derecho sobre un fondo oscuro parejo, codificado en PNG."""
-    photo = place(receipt(), uniform(DARK_GRAY), upright_quad(top=150, left=350))
+    return png(place(receipt(), uniform(DARK_GRAY), upright_quad(top=150, left=350)))
+
+
+def qr_code(text: str, module_pixels: int = QR_MODULE_PIXELS) -> Image:
+    """El QR del texto, generado con OpenCV, ampliado y con su margen blanco, en BGR."""
+    modules = cv2.QRCodeEncoder.create().encode(text)
+    enlarged = cv2.resize(
+        modules, None, fx=module_pixels, fy=module_pixels, interpolation=cv2.INTER_NEAREST
+    )
+    quiet_zone = QR_QUIET_ZONE_MODULES * module_pixels
+    framed = cv2.copyMakeBorder(
+        enlarged, quiet_zone, quiet_zone, quiet_zone, quiet_zone, cv2.BORDER_CONSTANT, value=WHITE
+    )
+    return cv2.cvtColor(framed, cv2.COLOR_GRAY2BGR)
+
+
+def side_by_side(left: Image, right: Image) -> Image:
+    """Dos imágenes una al lado de la otra sobre blanco, como dos QR impresos en un ticket."""
+    height = max(left.shape[0], right.shape[0])
+    canvas = np.full((height, left.shape[1] + right.shape[1], 3), WHITE, np.uint8)
+    canvas[: left.shape[0], : left.shape[1]] = left
+    canvas[: right.shape[0], left.shape[1] :] = right
+    return canvas
+
+
+def receipt_photo_with_qr_png(text: str, module_pixels: int = QR_MODULE_PIXELS) -> bytes:
+    """Un comprobante con el QR del texto abajo, sobre un fondo oscuro parejo, en PNG."""
+    paper = receipt(QR_RECEIPT_SHAPE)
+    code = qr_code(text, module_pixels)
+    paper_height, paper_width = QR_RECEIPT_SHAPE
+    code_size = code.shape[0]
+    top = paper_height - code_size - MARGIN
+    left = (paper_width - code_size) // 2
+    paper[top : top + code_size, left : left + code_size] = code
+    corner_top, corner_left = QR_RECEIPT_CORNER
+    corners = np.array(
+        [
+            [corner_left, corner_top],
+            [corner_left + paper_width, corner_top],
+            [corner_left + paper_width, corner_top + paper_height],
+            [corner_left, corner_top + paper_height],
+        ],
+        np.float32,
+    )
+    return png(place(paper, uniform(DARK_GRAY), corners))
+
+
+def png(photo: Image) -> bytes:
+    """La foto codificada en PNG, como la sube la API."""
     encoded, buffer = cv2.imencode(".png", photo)
     if not encoded:
         raise ValueError("OpenCV no pudo codificar la foto sintética en PNG")

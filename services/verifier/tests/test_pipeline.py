@@ -6,8 +6,13 @@ from typing import Any
 
 import pytest
 from contract_schema import RESULT_DEFINITION, validation_errors
-from ocr_doubles import CountingOcr, UnavailableOcr
-from synthetic_images import receipt_photo_png
+from fiscal_qr_samples import arca_qr_url, qr_url_with_parameter, synthetic_arca_json
+from ocr_doubles import CountingOcr, OcrWithReadFields, UnavailableOcr
+from synthetic_images import (
+    SMALL_QR_MODULE_PIXELS,
+    receipt_photo_png,
+    receipt_photo_with_qr_png,
+)
 
 from verifier.contract import RESULT_ADAPTER, Request, Result
 from verifier.ocr.base import OcrUnavailableError
@@ -86,6 +91,97 @@ def test_currency_without_qr_is_the_declared_one(queue_request_document: dict[st
     document = as_document(verify(request, receipt_photo_png(), CountingOcr()))
 
     assert document["campos"]["moneda"] == {"valor": "USD", "confianza": None}
+
+
+def test_result_with_an_arca_qr_matches_the_contract_schema(
+    queue_request_document: dict[str, Any],
+) -> None:
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+    photo = receipt_photo_with_qr_png(arca_qr_url(synthetic_arca_json()))
+
+    document = as_document(verify(request, photo, CountingOcr()))
+
+    assert document["qr"] == synthetic_arca_json()
+    assert validation_errors(document, RESULT_DEFINITION) == []
+
+
+def test_currency_comes_from_the_qr_and_not_from_the_declared_one(
+    queue_request_document: dict[str, Any],
+) -> None:
+    queue_request_document["contexto"]["moneda_declarada"] = "USD"
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+    photo = receipt_photo_with_qr_png(arca_qr_url(synthetic_arca_json() | {"moneda": "PES"}))
+
+    document = as_document(verify(request, photo, CountingOcr()))
+
+    assert document["campos"]["moneda"] == {"valor": "ARS", "confianza": None}
+
+
+def test_small_qr_is_read_in_the_enlarged_photo(queue_request_document: dict[str, Any]) -> None:
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+    photo = receipt_photo_with_qr_png(arca_qr_url(synthetic_arca_json()), SMALL_QR_MODULE_PIXELS)
+
+    document = as_document(verify(request, photo, CountingOcr()))
+
+    assert document["qr"] == synthetic_arca_json()
+
+
+def test_broken_qr_does_not_stop_the_verification(queue_request_document: dict[str, Any]) -> None:
+    queue_request_document["contexto"]["moneda_declarada"] = "USD"
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+    photo = receipt_photo_with_qr_png(qr_url_with_parameter("esto*no*es*base64"))
+
+    document = as_document(verify(request, photo, CountingOcr()))
+
+    assert document["estado"] == "verificado"
+    assert document["qr"] is None
+    assert document["campos"]["moneda"] == {"valor": "USD", "confianza": None}
+
+
+@pytest.mark.parametrize("field_name", ["total", "date", "cuit"])
+def test_missing_key_field_takes_the_decision_to_review(
+    queue_request_document: dict[str, Any], field_name: str
+) -> None:
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+    unreadable_field = OcrWithReadFields({field_name: None})
+
+    document = as_document(verify(request, receipt_photo_png(), unreadable_field))
+
+    # Sin la regla daría aceptado: S04 a S06 dan no_aplica sin esos datos y no restan puntos.
+    assert document["decision"] == "revision"
+
+
+def test_receipt_with_every_key_field_keeps_the_normal_decision(
+    queue_request_document: dict[str, Any],
+) -> None:
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+
+    document = as_document(verify(request, receipt_photo_png(), CountingOcr()))
+
+    assert document["decision"] == "aceptado"
+
+
+def test_foreign_receipt_without_cuit_but_with_foreign_tax_id_keeps_the_normal_decision(
+    queue_request_document: dict[str, Any],
+) -> None:
+    request = build_request(queue_request_document, PASSING_MINIMUM)
+    foreign_receipt = OcrWithReadFields({"cuit": None, "foreign_tax_id": "76.543.210-K"})
+
+    document = as_document(verify(request, receipt_photo_png(), foreign_receipt))
+
+    assert document["decision"] == "aceptado"
+
+
+def test_forced_photo_with_a_missing_key_field_is_reviewed(
+    queue_request_document: dict[str, Any],
+) -> None:
+    queue_request_document["intento"] = LAST_ATTEMPT
+    request = build_request(queue_request_document, FAILING_MINIMUM)
+
+    document = as_document(verify(request, receipt_photo_png(), OcrWithReadFields({"total": None})))
+
+    assert document["calidad_imagen"]["forzada"] is True
+    assert document["decision"] == "revision"
 
 
 def test_failed_s01_before_the_last_attempt_rejects_the_image_without_calling_the_ocr(
